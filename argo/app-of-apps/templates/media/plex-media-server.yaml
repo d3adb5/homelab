@@ -20,8 +20,8 @@ spec:
         image:
           repository: plexinc/pms-docker
 
-          # plex-version: 1.43.5.11079
-          tag: "latest@sha256:32dead43c01e8ff6189504ff0d048b16cf084a1dc37d8906fef8f3537d067e4d"
+          # plex-version: 1.43.6.11212
+          tag: "latest@sha256:c2b5bba392ad52194c6bda5ae150d3867a8ab876566a170b8526e275fed9bf98"
 
           pullPolicy: IfNotPresent
         ingress:
