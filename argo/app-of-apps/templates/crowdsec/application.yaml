@@ -116,6 +116,8 @@ spec:
                       - 10.244.0.0/16
 
           lapi:
+            affinity:
+              {{- include "homelab.avoidControlPlane" . | nindent 14 }}
             env:
               - name: DISABLE_ONLINE_API
                 value: "true"
@@ -145,6 +147,8 @@ spec:
 
           agent:
             isDeployment: true
+            affinity:
+              {{- include "homelab.avoidControlPlane" . | nindent 14 }}
             hostVarLog: false
             acquisition: []
             additionalAcquisition:
