@@ -16,7 +16,7 @@ spec:
       valuesObject:
         image:
           repository: golift/unpackerr
-          tag: "1.0"
+          tag: "1.1"
         resources:
           requests:
             cpu: 250m
