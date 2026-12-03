@@ -9,6 +9,7 @@ spec:
 
   sourceRepos:
     - https://crowdsecurity.github.io/helm-charts
+    - {{ .Values.repository.homelab.url }}
 
   destinations:
     - namespace: {{ .Values.crowdsec.namespace }}
