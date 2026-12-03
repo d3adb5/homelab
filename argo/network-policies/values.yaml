@@ -7,23 +7,68 @@ denyIngress:
   namespaces:
     - media
     - syncthing
+    - minecraft
+    - traefik
+    - monitoring
+    - keycloak
+    - cert-manager
 
 allowACME:
   namespaces:
     - argocd
     - mediamtx
     - longhorn-system
+    - keycloak
 
 allowTraefik:
   namespaces:
     - media
     - syncthing
+    - monitoring
 
 allowNamespaceIngress:
   namespaces:
     - media
+    - monitoring
+    - keycloak
 
 allowPrometheusScrape:
   namespaces:
     - media
     - longhorn-system
+    - minecraft
+    - traefik
+    - keycloak
+    - cert-manager
+
+dns:
+  addresses:
+    - 10.96.0.10/32
+    - 169.254.169.254/32
+
+privateRanges:
+  - 10.0.0.0/8
+  - 100.64.0.0/10
+  - 169.254.0.0/16
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+
+internetEgressOnly:
+  - name: minecraft
+    namespace: minecraft
+    podSelector:
+      app.kubernetes.io/name: minecraft
+  - name: qbittorrent
+    namespace: media
+    podSelector:
+      app.kubernetes.io/name: qbittorrent
+  - name: transmission
+    namespace: media
+    podSelector:
+      app.kubernetes.io/name: transmission
+
+minecraftVoiceChat:
+  - app: minecraft-mc
+    port: 24454
+
+lanCIDR: 192.168.1.0/24

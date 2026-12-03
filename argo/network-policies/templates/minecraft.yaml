@@ -1,0 +1,53 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mc-router-allow-players
+  namespace: minecraft
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mc-router
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 25565
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: minecraft-allow-mc-router
+  namespace: minecraft
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: minecraft
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mc-router
+      ports:
+        - protocol: TCP
+          port: 25565
+{{- range .Values.minecraftVoiceChat }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .app }}-allow-voice-chat
+  namespace: minecraft
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ .app }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: UDP
+          port: {{ .port }}
+{{- end }}
