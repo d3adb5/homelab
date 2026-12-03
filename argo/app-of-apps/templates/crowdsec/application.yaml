@@ -48,6 +48,57 @@ spec:
                       expression: evt.Parsed.kc_error
                     - meta: kc_client
                       expression: evt.Parsed.kc_client
+                mumble-logs.yaml: |
+                  name: d3adb5/mumble-logs
+                  description: Mumble server connection rejections
+                  filter: "evt.Parsed.program == 'mumble'"
+                  onsuccess: next_stage
+                  grok:
+                    pattern: '^<%{WORD}>%{TIMESTAMP_ISO8601:timestamp} %{INT} => <%{DATA}> Rejected connection from \[?%{IP:source_ip}\]?:%{INT}: %{GREEDYDATA:mumble_reason}$'
+                    apply_on: message
+                  statics:
+                    - target: evt.StrTime
+                      expression: evt.Parsed.timestamp
+                    - meta: service
+                      value: mumble
+                    - meta: log_type
+                      value: mumble_failed_auth
+                    - meta: source_ip
+                      expression: evt.Parsed.source_ip
+                    - meta: mumble_reason
+                      expression: evt.Parsed.mumble_reason
+                mediamtx-logs.yaml: |
+                  name: d3adb5/mediamtx-logs
+                  description: MediaMTX RTSP and RTSPS authentication failures
+                  filter: "evt.Parsed.program == 'mediamtx'"
+                  onsuccess: next_stage
+                  grok:
+                    pattern: '\[RTSPS?\] \[conn \[?%{IP:source_ip}\]?:%{INT}\] closed: failed to authenticate'
+                    apply_on: message
+                  statics:
+                    - meta: service
+                      value: mediamtx
+                    - meta: log_type
+                      value: mediamtx_failed_auth
+                    - meta: source_ip
+                      expression: evt.Parsed.source_ip
+                navidrome-logs.yaml: |
+                  name: d3adb5/navidrome-logs
+                  description: Navidrome Subsonic API login failures
+                  filter: "evt.Parsed.program == 'navidrome'"
+                  onsuccess: next_stage
+                  grok:
+                    pattern: '^time="%{TIMESTAMP_ISO8601:timestamp}" .*msg="API: Invalid login".* remoteAddr=\[?%{IP:source_ip}\]?'
+                    apply_on: message
+                  statics:
+                    - target: evt.StrTime
+                      expression: evt.Parsed.timestamp
+                    - meta: service
+                      value: navidrome
+                    - meta: log_type
+                      value: navidrome_failed_auth
+                    - meta: source_ip
+                      expression: evt.Parsed.source_ip
 
             scenarios:
               keycloak-bf.yaml: |
@@ -104,6 +155,114 @@ spec:
                   label: Keycloak probing
                   behavior: http:scan
                   remediation: true
+              mumble-bf.yaml: |
+                type: leaky
+                name: d3adb5/mumble-bf
+                description: Mumble password brute force
+                filter: "evt.Meta.log_type == 'mumble_failed_auth'"
+                groupby: evt.Meta.source_ip
+                capacity: 4
+                leakspeed: 30s
+                blackhole: 5m
+                labels:
+                  service: mumble
+                  confidence: 3
+                  spoofable: 0
+                  classification:
+                    - attack.T1110
+                  label: Mumble brute force
+                  behavior: tcp:bruteforce
+                  remediation: true
+              mumble-slow-bf.yaml: |
+                type: leaky
+                name: d3adb5/mumble-slow-bf
+                description: Slow Mumble password brute force
+                filter: "evt.Meta.log_type == 'mumble_failed_auth'"
+                groupby: evt.Meta.source_ip
+                capacity: 9
+                leakspeed: 10m
+                blackhole: 5m
+                labels:
+                  service: mumble
+                  confidence: 3
+                  spoofable: 0
+                  classification:
+                    - attack.T1110
+                  label: Slow Mumble brute force
+                  behavior: tcp:bruteforce
+                  remediation: true
+              mediamtx-bf.yaml: |
+                type: leaky
+                name: d3adb5/mediamtx-bf
+                description: MediaMTX RTSP credential brute force
+                filter: "evt.Meta.log_type == 'mediamtx_failed_auth'"
+                groupby: evt.Meta.source_ip
+                capacity: 4
+                leakspeed: 30s
+                blackhole: 5m
+                labels:
+                  service: mediamtx
+                  confidence: 3
+                  spoofable: 0
+                  classification:
+                    - attack.T1110
+                  label: MediaMTX brute force
+                  behavior: tcp:bruteforce
+                  remediation: true
+              navidrome-bf.yaml: |
+                type: leaky
+                name: d3adb5/navidrome-bf
+                description: Navidrome Subsonic API credential brute force
+                filter: "evt.Meta.log_type == 'navidrome_failed_auth'"
+                groupby: evt.Meta.source_ip
+                capacity: 4
+                leakspeed: 30s
+                blackhole: 5m
+                labels:
+                  service: navidrome
+                  confidence: 3
+                  spoofable: 0
+                  classification:
+                    - attack.T1110
+                  label: Navidrome brute force
+                  behavior: http:bruteforce
+                  remediation: true
+              http-login-bf.yaml: |
+                type: leaky
+                name: d3adb5/http-login-bf
+                description: Failed logins to Argo CD, Navidrome and MediaMTX through Traefik
+                filter: "evt.Meta.service == 'http' && evt.Meta.http_status == '401' && ((evt.Meta.traefik_router_name contains 'argocd-server' && evt.Meta.http_verb == 'POST' && evt.Meta.http_path startsWith '/api/v1/session') || (evt.Meta.traefik_router_name contains 'navidrome' && evt.Meta.http_verb == 'POST' && evt.Meta.http_path startsWith '/auth/login') || evt.Meta.traefik_router_name contains 'mediamtx')"
+                groupby: evt.Meta.source_ip
+                capacity: 4
+                leakspeed: 30s
+                blackhole: 5m
+                labels:
+                  service: http
+                  confidence: 3
+                  spoofable: 0
+                  classification:
+                    - attack.T1110
+                  label: HTTP login brute force
+                  behavior: http:bruteforce
+                  remediation: true
+              http-login-slow-bf.yaml: |
+                type: leaky
+                name: d3adb5/http-login-slow-bf
+                description: Slow failed logins to Argo CD, Navidrome and MediaMTX through Traefik
+                filter: "evt.Meta.service == 'http' && evt.Meta.http_status == '401' && ((evt.Meta.traefik_router_name contains 'argocd-server' && evt.Meta.http_verb == 'POST' && evt.Meta.http_path startsWith '/api/v1/session') || (evt.Meta.traefik_router_name contains 'navidrome' && evt.Meta.http_verb == 'POST' && evt.Meta.http_path startsWith '/auth/login') || evt.Meta.traefik_router_name contains 'mediamtx')"
+                groupby: evt.Meta.source_ip
+                capacity: 9
+                leakspeed: 10m
+                blackhole: 5m
+                labels:
+                  service: http
+                  confidence: 3
+                  spoofable: 0
+                  classification:
+                    - attack.T1110
+                  label: Slow HTTP login brute force
+                  behavior: http:bruteforce
+                  remediation: true
 
             config.yaml.local: |
               api:
@@ -120,7 +279,7 @@ spec:
               {{- include "homelab.avoidControlPlane" . | nindent 14 }}
             env:
               - name: DISABLE_ONLINE_API
-                value: "true"
+                value: "false"
             envFrom:
               - secretRef:
                   name: crowdsec-bouncer-keys
@@ -164,6 +323,24 @@ spec:
                 query: kubernetes.pod_namespace:keycloak kubernetes.container_name:keycloak "org.keycloak.events"
                 labels:
                   type: keycloak
+              - source: victorialogs
+                mode: tail
+                url: http://victoria-logs.{{ .Values.monitoring.namespace }}.svc.cluster.local:9428
+                query: kubernetes.pod_namespace:mumble kubernetes.container_name:mumble "Rejected connection from"
+                labels:
+                  type: mumble
+              - source: victorialogs
+                mode: tail
+                url: http://victoria-logs.{{ .Values.monitoring.namespace }}.svc.cluster.local:9428
+                query: kubernetes.pod_namespace:mediamtx kubernetes.container_name:mediamtx "failed to authenticate"
+                labels:
+                  type: mediamtx
+              - source: victorialogs
+                mode: tail
+                url: http://victoria-logs.{{ .Values.monitoring.namespace }}.svc.cluster.local:9428
+                query: kubernetes.pod_namespace:{{ .Values.media.namespace }} kubernetes.pod_name:~"^navidrome-" "Invalid login"
+                labels:
+                  type: navidrome
             env:
               - name: COLLECTIONS
                 value: crowdsecurity/traefik
