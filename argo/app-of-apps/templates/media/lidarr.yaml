@@ -56,7 +56,7 @@ spec:
           replicaCount: 0
           image:
             repository: lscr.io/linuxserver/lidarr
-            tag: "3.1.6@sha256:d5707cfe084da21a3864c7ef0edd9c0543b5e26c79c551f84dad5ef8683af8c7"
+            tag: "3.1.6@sha256:3f8b3852b29be71c5cc3d070350d9993931323c96d0fadfbc64235794b3fc1af"
             pullPolicy: IfNotPresent
           resources:
             requests:
