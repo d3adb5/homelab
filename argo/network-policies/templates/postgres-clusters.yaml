@@ -1,0 +1,40 @@
+{{- range .Values.postgresClusters }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .cluster }}-postgres-allow-cluster-members
+  namespace: {{ .namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      postgres-operator.crunchydata.com/cluster: {{ .cluster }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              postgres-operator.crunchydata.com/cluster: {{ .cluster }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .cluster }}-pgbouncer-allow-clients
+  namespace: {{ .namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      postgres-operator.crunchydata.com/cluster: {{ .cluster }}
+      postgres-operator.crunchydata.com/role: pgbouncer
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- toYaml .clients | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: 5432
+{{- end }}

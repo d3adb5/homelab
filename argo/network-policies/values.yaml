@@ -12,6 +12,7 @@ denyIngress:
     - monitoring
     - keycloak
     - cert-manager
+    - crowdsec
 
 allowACME:
   namespaces:
@@ -29,8 +30,6 @@ allowTraefik:
 allowNamespaceIngress:
   namespaces:
     - media
-    - monitoring
-    - keycloak
 
 allowPrometheusScrape:
   namespaces:
@@ -40,6 +39,8 @@ allowPrometheusScrape:
     - traefik
     - keycloak
     - cert-manager
+    - monitoring
+    - crowdsec
 
 dns:
   addresses:
@@ -72,3 +73,69 @@ minecraftVoiceChat:
     port: 24454
 
 lanCIDR: 192.168.1.0/24
+
+postgresClusters:
+  - namespace: keycloak
+    cluster: keycloak
+    clients:
+      app: keycloak
+      app.kubernetes.io/managed-by: keycloak-operator
+
+crowdsec:
+  namespace: crowdsec
+
+monitoring:
+  namespace: monitoring
+  ingress:
+    - to: vmstorage
+      name: vminsert
+      from: [vminsert]
+      ports:
+        - port: 8400
+    - to: vmstorage
+      name: vmselect
+      from: [vmselect]
+      ports:
+        - port: 8401
+    - to: vminsert
+      name: vmalert
+      from: [vmalert]
+      ports:
+        - port: 8480
+    - to: vmselect
+      name: queriers
+      from: [vmselect, vmalert, grafana]
+      ports:
+        - port: 8481
+    - to: vmalert
+      name: vmselect
+      from: [vmselect]
+      ports:
+        - port: 8080
+    - to: vmalertmanager
+      name: notifiers
+      from: [vmalert, grafana]
+      ports:
+        - port: 9093
+    - to: vmalertmanager
+      name: peers
+      from: [vmalertmanager]
+      ports:
+        - port: 9094
+        - port: 9094
+          protocol: UDP
+    - to: vmsingle
+      name: grafana
+      from: [grafana]
+      ports:
+        - port: 8428
+    - to: victoria-logs-single
+      name: clients
+      from: [victoria-logs-collector, grafana]
+      fromNamespaces:
+        - namespace: crowdsec
+          podSelector:
+            k8s-app: crowdsec
+            type: agent
+      ports:
+        - port: 9428
