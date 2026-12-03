@@ -15,6 +15,7 @@ spec:
         parameters:
           synchronous_commit: on
           ssl_groups: "X25519MLKEM768:X25519:prime256v1"
+          archive_timeout: 15min
   instances:
     - replicas: 3
       dataVolumeClaimSpec:
