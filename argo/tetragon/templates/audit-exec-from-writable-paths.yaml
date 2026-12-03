@@ -1,0 +1,23 @@
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: audit-exec-from-writable-paths
+spec:
+  lsmhooks:
+    - hook: bprm_check_security
+      args:
+        - index: 0
+          type: linux_binprm
+      selectors:
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                {{- toYaml .Values.writablePathPrefixes | nindent 16 }}
+          matchActions:
+            - action: Post

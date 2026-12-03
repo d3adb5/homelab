@@ -1,0 +1,62 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tetragon
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: tetragon
+
+  sources:
+    - repoURL: https://helm.cilium.io
+      targetRevision: 1.8.0
+      chart: tetragon
+
+      helm:
+        valuesObject:
+          tetragon:
+            exportAllowList: |-
+              {"event_set":["PROCESS_EXEC", "PROCESS_KPROBE", "PROCESS_LSM"]}
+            exportDenyList: |-
+              {"health_check":true}
+              {"namespace":["", "kube-system"]}
+            prometheus:
+              serviceMonitor:
+                enabled: true
+            resources:
+              requests:
+                cpu: 50m
+                memory: 128Mi
+              limits:
+                memory: 512Mi
+          tetragonOperator:
+            prometheus:
+              serviceMonitor:
+                enabled: true
+
+    - repoURL: {{ .Values.repository.homelab.url }}
+      targetRevision: {{ .Values.repository.homelab.targetRevision }}
+      path: argo/tetragon
+
+      helm:
+        valuesObject:
+          enforcedNamespaces:
+            {{- toYaml .Values.tetragon.enforcedNamespaces | nindent 12 }}
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m
+    syncOptions:
+      - SkipDryRunOnMissingResource=true
+      - ServerSideApply=true

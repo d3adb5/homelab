@@ -33,6 +33,21 @@ certManager:
 crowdsec:
   namespace: crowdsec
 
+tetragon:
+  enforcedNamespaces:
+    - argocd
+    - cert-manager
+    - crowdsec
+    - ddclient
+    - keycloak
+    - media
+    - mediamtx
+    - minecraft
+    - monitoring
+    - mumble
+    - syncthing
+    - traefik
+
 monitoring:
   namespace: monitoring
 

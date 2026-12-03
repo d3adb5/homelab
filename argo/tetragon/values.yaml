@@ -1,0 +1,19 @@
+enforcedNamespaces: []
+
+writablePathPrefixes:
+  - /tmp/
+  - /var/tmp/
+  - /dev/shm/
+  - /run/
+  - /home/
+  - /root/
+  - /data/
+  - /config/
+  - /mnt/
+  - /srv/
+  - "/memfd:"
+
+blockedPathPrefixes:
+  - /tmp/
+  - /var/tmp/
+  - /dev/shm/

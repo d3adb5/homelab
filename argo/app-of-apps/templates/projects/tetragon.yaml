@@ -1,0 +1,30 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: tetragon
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: Tetragon runtime security and its policies
+
+  sourceRepos:
+    - https://helm.cilium.io
+    - {{ .Values.repository.homelab.url }}
+
+  destinations:
+    - namespace: kube-system
+      server: https://kubernetes.default.svc
+    {{- range .Values.tetragon.enforcedNamespaces }}
+    - namespace: {{ . }}
+      server: https://kubernetes.default.svc
+    {{- end }}
+
+  clusterResourceWhitelist:
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+    - group: cilium.io
+      kind: TracingPolicy
