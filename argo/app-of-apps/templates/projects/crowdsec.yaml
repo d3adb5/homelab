@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: crowdsec
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: CrowdSec security engine
+
+  sourceRepos:
+    - https://crowdsecurity.github.io/helm-charts
+
+  destinations:
+    - namespace: {{ .Values.crowdsec.namespace }}
+      server: https://kubernetes.default.svc
+
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace

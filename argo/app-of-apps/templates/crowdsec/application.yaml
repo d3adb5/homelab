@@ -1,0 +1,178 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: crowdsec
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: crowdsec
+
+  source:
+    repoURL: https://crowdsecurity.github.io/helm-charts
+    targetRevision: 0.24.3
+    chart: crowdsec
+
+    helm:
+      valuesObject:
+        container_runtime: containerd
+
+        config:
+          parsers:
+            s01-parse:
+              keycloak-events.yaml: |
+                name: d3adb5/keycloak-events
+                description: Keycloak event log lines
+                filter: "evt.Parsed.program == 'keycloak'"
+                onsuccess: next_stage
+                grok:
+                  pattern: '^%{TIMESTAMP_ISO8601:timestamp}%{SPACE}%{LOGLEVEL:level}%{SPACE}\[org\.keycloak\.events\] .*type="%{DATA:kc_type}",.* clientId="%{DATA:kc_client}",.* ipAddress="%{IP:source_ip}"(,.* error="%{DATA:kc_error}")?'
+                  apply_on: message
+                statics:
+                  - target: evt.StrTime
+                    expression: evt.Parsed.timestamp
+                  - meta: service
+                    value: keycloak
+                  - meta: log_type
+                    expression: "evt.Parsed.kc_type == 'LOGIN_ERROR' ? 'keycloak_failed_auth' : 'keycloak_event'"
+                  - meta: source_ip
+                    expression: evt.Parsed.source_ip
+                  - meta: kc_error
+                    expression: evt.Parsed.kc_error
+                  - meta: kc_client
+                    expression: evt.Parsed.kc_client
+
+          scenarios:
+            keycloak-bf.yaml: |
+              type: leaky
+              name: d3adb5/keycloak-bf
+              description: Keycloak credential brute force
+              filter: "evt.Meta.log_type == 'keycloak_failed_auth' && evt.Meta.kc_error in ['invalid_user_credentials', 'user_not_found', 'invalid_client_credentials', 'user_temporarily_disabled', 'invalid_otp']"
+              groupby: evt.Meta.source_ip
+              capacity: 4
+              leakspeed: 30s
+              blackhole: 5m
+              labels:
+                service: keycloak
+                confidence: 3
+                spoofable: 0
+                classification:
+                  - attack.T1110
+                label: Keycloak brute force
+                behavior: http:bruteforce
+                remediation: true
+            keycloak-slow-bf.yaml: |
+              type: leaky
+              name: d3adb5/keycloak-slow-bf
+              description: Slow Keycloak credential brute force
+              filter: "evt.Meta.log_type == 'keycloak_failed_auth' && evt.Meta.kc_error in ['invalid_user_credentials', 'user_not_found', 'invalid_client_credentials', 'user_temporarily_disabled', 'invalid_otp']"
+              groupby: evt.Meta.source_ip
+              capacity: 9
+              leakspeed: 10m
+              blackhole: 5m
+              labels:
+                service: keycloak
+                confidence: 3
+                spoofable: 0
+                classification:
+                  - attack.T1110
+                label: Slow Keycloak brute force
+                behavior: http:bruteforce
+                remediation: true
+            keycloak-probing.yaml: |
+              type: leaky
+              name: d3adb5/keycloak-probing
+              description: Malformed Keycloak login requests in bulk
+              filter: "evt.Meta.log_type == 'keycloak_failed_auth' && evt.Meta.kc_error == 'invalid_request'"
+              groupby: evt.Meta.source_ip
+              capacity: 19
+              leakspeed: 1m
+              blackhole: 5m
+              labels:
+                service: keycloak
+                confidence: 2
+                spoofable: 0
+                classification:
+                  - attack.T1595
+                label: Keycloak probing
+                behavior: http:scan
+                remediation: true
+
+          config.yaml.local: |
+            api:
+              server:
+                auto_registration:
+                  enabled: true
+                  token: "${REGISTRATION_TOKEN}"
+                  allowed_ranges:
+                    - 127.0.0.1/32
+                    - 10.244.0.0/16
+
+        lapi:
+          env:
+            - name: DISABLE_ONLINE_API
+              value: "true"
+          envFrom:
+            - secretRef:
+                name: crowdsec-bouncer-keys
+                optional: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          persistentVolume:
+            data:
+              enabled: true
+              storageClassName: longhorn
+              size: 1Gi
+            config:
+              enabled: true
+              storageClassName: longhorn
+              size: 100Mi
+          metrics:
+            enabled: true
+            serviceMonitor:
+              enabled: true
+
+        agent:
+          isDeployment: true
+          hostVarLog: false
+          acquisition: []
+          additionalAcquisition:
+            - source: victorialogs
+              mode: tail
+              url: http://victoria-logs.{{ .Values.monitoring.namespace }}.svc.cluster.local:9428
+              query: kubernetes.pod_namespace:{{ .Values.traefik.namespace }} kubernetes.container_name:traefik
+              labels:
+                type: traefik
+            - source: victorialogs
+              mode: tail
+              url: http://victoria-logs.{{ .Values.monitoring.namespace }}.svc.cluster.local:9428
+              query: kubernetes.pod_namespace:keycloak kubernetes.container_name:keycloak "org.keycloak.events"
+              labels:
+                type: keycloak
+          env:
+            - name: COLLECTIONS
+              value: crowdsecurity/traefik
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          metrics:
+            enabled: true
+            serviceMonitor:
+              enabled: true
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .Values.crowdsec.namespace }}
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

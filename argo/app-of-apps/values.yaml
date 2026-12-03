@@ -30,6 +30,9 @@ ddclient:
 certManager:
   namespace: cert-manager
 
+crowdsec:
+  namespace: crowdsec
+
 monitoring:
   namespace: monitoring
 
