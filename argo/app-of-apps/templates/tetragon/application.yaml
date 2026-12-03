@@ -14,6 +14,8 @@ spec:
 
       helm:
         valuesObject:
+          crds:
+            installMethod: helm
           tetragon:
             exportAllowList: |-
               {"event_set":["PROCESS_EXEC", "PROCESS_KPROBE", "PROCESS_LSM"]}
