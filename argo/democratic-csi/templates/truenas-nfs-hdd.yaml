@@ -15,11 +15,6 @@ spec:
 
     helm:
       valuesObject:
-        controller:
-          driver:
-            image:
-              tag: next
-
         driver:
           existingConfigSecret: truenas-nfs-hdd-driver-config
           config:
