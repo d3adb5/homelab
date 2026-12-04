@@ -48,7 +48,7 @@ spec:
                 secretName: transmission-movies-tls
 
     - repoURL: https://charts.d3adb5.net
-      targetRevision: 0.3.0
+      targetRevision: 0.4.0
       chart: transmission
 
       helm:
