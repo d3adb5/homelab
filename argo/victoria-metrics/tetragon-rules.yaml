@@ -1,0 +1,56 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: tetragon
+  labels:
+    release: victoria-metrics
+spec:
+  groups:
+    - name: tetragon
+      rules:
+        - alert: TetragonExecBlocked
+          expr: >-
+            sum by (namespace, workload, binary) (
+              increase(tetragon_policy_events_total{policy="block-exec-from-temporary-paths"}[5m])
+            ) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: Tetragon blocked {{ $value | humanize }} exec from a temporary path in {{ $labels.namespace }}/{{ $labels.workload }}
+            description: >-
+              {{ $labels.binary }} tried to execute a file under /tmp, /var/tmp
+              or /dev/shm and the kernel refused it. Find the event in
+              VictoriaLogs with
+              kubernetes.container_name:"export-stdout" process_lsm.policy_name:"block-exec-from-temporary-paths".
+
+        - alert: TetragonExecFromWritablePath
+          expr: >-
+            sum by (namespace, workload, binary) (
+              increase(tetragon_policy_events_total{
+                policy="audit-exec-from-writable-paths",
+                workload!~"engine-image-ei-.*",
+                binary!="/usr/bin/runc"
+              }[15m])
+            ) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.namespace }}/{{ $labels.workload }} executed a file from a writable path"
+            description: >-
+              {{ $labels.binary }} executed a file under a writable path or a
+              memfd. This is audit only and nothing was blocked. Exec probes
+              and host processes are not exported to the logs, so the metric
+              may be the only record.
+
+        - alert: TetragonPolicyNotLoaded
+          expr: >-
+            sum by (node, state) (
+              tetragon_tracingpolicy_loaded{state=~"error|load_error|partially_enabled"}
+            ) > 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $value }} Tetragon policies on {{ $labels.node }} are {{ $labels.state }}"
+            description: >-
+              A tracing policy is not enforcing or auditing on this node.
