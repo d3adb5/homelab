@@ -1,0 +1,13 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: amd-gpu
+spec:
+  description: Exposes AMD GPUs to workloads
+
+  sourceRepos:
+    - https://rocm.github.io/k8s-device-plugin
+
+  destinations:
+    - namespace: {{ .Values.amdGpu.namespace }}
+      server: https://kubernetes.default.svc

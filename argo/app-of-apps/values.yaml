@@ -64,6 +64,9 @@ media:
 longhorn:
   namespace: longhorn-system
 
+amdGpu:
+  namespace: amd-gpu
+
 syncthing:
   namespace: syncthing
 

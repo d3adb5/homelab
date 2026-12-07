@@ -1,0 +1,37 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: amd-gpu
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: amd-gpu
+
+  source:
+    repoURL: https://rocm.github.io/k8s-device-plugin
+    targetRevision: 0.22.0
+    chart: amd-gpu
+
+    helm:
+      valuesObject:
+        node_selector_enabled: true
+        node_selector:
+          feature.node.kubernetes.io/gpu.present: "true"
+          feature.node.kubernetes.io/pci-0300_1002.present: null
+          kubernetes.io/arch: amd64
+        dp:
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .Values.amdGpu.namespace }}
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
