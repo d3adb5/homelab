@@ -59,6 +59,7 @@ spec:
             defaultDataPath: /var/mnt/longhorn
             replicaAutoBalance: best-effort
             concurrentReplicaRebuildPerNodeLimit: 2
+            replicaReplenishmentWaitInterval: 1800
             nodeDownPodDeletionPolicy: delete-both-statefulset-and-deployment-pod
           persistence:
             defaultClassReplicaCount: 3
