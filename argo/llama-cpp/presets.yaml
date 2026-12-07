@@ -24,6 +24,7 @@ data:
     c = 65536
     np = 1
     fit-target = 3072
+    no-mmproj = true
 
     [qwen2.5-coder-1.5b]
     hf-repo = ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF
