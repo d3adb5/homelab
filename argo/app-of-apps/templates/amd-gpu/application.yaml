@@ -13,7 +13,7 @@ spec:
     chart: amd-gpu
 
     helm:
-      valuesObject:
+      values: |
         node_selector_enabled: true
         node_selector:
           feature.node.kubernetes.io/gpu.present: "true"
