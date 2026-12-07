@@ -9,14 +9,30 @@ data:
     [*]
     jinja = true
     dedup-cache-models = true
+    cache-type-k = q8_0
+    cache-type-v = q8_0
+    cache-ram = 1024
 
     [gemma-4-12b]
     hf-repo = ggml-org/gemma-4-12B-it-GGUF:Q4_0
-    c = 32768
+    c = 65536
+    np = 1
+    load-on-startup = true
 
     [gemma-4-26b-a4b]
     hf-repo = ggml-org/gemma-4-26B-A4B-it-GGUF:Q4_0
+    c = 65536
+    np = 1
+    fit-target = 3072
+
+    [qwen2.5-coder-1.5b]
+    hf-repo = ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF
     c = 32768
+    np = 1
+    ub = 1024
+    b = 1024
+    cache-reuse = 256
+    load-on-startup = true
 
     [qwen3-asr-1.7b]
     hf-repo = ggml-org/Qwen3-ASR-1.7B-GGUF:Q8_0
