@@ -24,6 +24,7 @@ data:
     np = 1
     no-mmproj = true
     load-mode = none
+    ctx-checkpoints = 8
     load-on-startup = true
 
     [qwen2.5-coder-1.5b]

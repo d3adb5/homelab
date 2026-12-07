@@ -87,9 +87,9 @@ spec:
           resources:
             requests:
               cpu: "2"
-              memory: 8Gi
+              memory: 10Gi
             limits:
-              memory: 8Gi
+              memory: 10Gi
               nvidia.com/gpu: 1
           securityContext:
             allowPrivilegeEscalation: false
