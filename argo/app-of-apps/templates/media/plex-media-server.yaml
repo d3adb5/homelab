@@ -14,9 +14,6 @@ spec:
 
     helm:
       valuesObject:
-        nodeSelector:
-          feature.node.kubernetes.io/gpu.present: "true"
-        runtimeClassName: nvidia
         image:
           repository: plexinc/pms-docker
 
@@ -67,9 +64,6 @@ spec:
           annotations:
             metallb.io/loadBalancerIPs: "192.168.1.36"
         pms:
-          gpu:
-            nvidia:
-              enabled: true
           storageClassName: longhorn
           configStorage: 10Gi
           resources:
@@ -78,6 +72,7 @@ spec:
               memory: 4Gi
             limits:
               memory: 4Gi
+              amd.com/gpu: 1
 
   destination:
     server: https://kubernetes.default.svc
