@@ -1,7 +1,4 @@
-# This is necessary for gVisor to work:
-#
-#   https://github.com/siderolabs/extensions/tree/main/container-runtime/gvisor
-
-machine:
-  sysctls:
-    user.max_user_namespaces: "11255"
+apiVersion: v1alpha1
+kind: SysctlConfig
+params:
+  user.max_user_namespaces: "11255"

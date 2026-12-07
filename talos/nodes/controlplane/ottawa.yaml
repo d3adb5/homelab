@@ -1,32 +1,50 @@
 machine:
-  install:
-    disk: /dev/nvme0n1
   certSANs:
     - ottawa.home.arpa
     - 192.168.1.11
-  nodeTaints:
-    homelab/control-plane: "true:PreferNoSchedule"
-
-cluster:
-  apiServer:
-    certSANs:
-      - ottawa.home.arpa
-      - 192.168.1.11
-  controllerManager:
-    extraArgs:
-      leader-elect-lease-duration: 60s
-      leader-elect-renew-deadline: 40s
-      leader-elect-retry-period: 5s
-  scheduler:
-    extraArgs:
-      leader-elect-lease-duration: 60s
-      leader-elect-renew-deadline: 40s
-      leader-elect-retry-period: 5s
-  extraManifests:
-    - https://raw.githubusercontent.com/alex1989hu/kubelet-serving-cert-approver/main/deploy/standalone-install.yaml
-    - https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+---
+apiVersion: v1alpha1
+kind: UnattendedInstallConfig
+provisioning:
+  diskSelector:
+    match: disk.dev_path == "/dev/nvme0n1"
 ---
 apiVersion: v1alpha1
 kind: HostnameConfig
 auto: off
 hostname: ottawa.home.arpa
+---
+apiVersion: v1alpha1
+kind: KubeNodeConfig
+taints:
+  homelab/control-plane: "true:PreferNoSchedule"
+---
+apiVersion: v1alpha1
+kind: KubeAPIServerConfig
+certExtraSANs:
+  - ottawa.home.arpa
+  - 192.168.1.11
+---
+apiVersion: v1alpha1
+kind: KubeControllerManagerConfig
+extraArgs:
+  leader-elect-lease-duration: 60s
+  leader-elect-renew-deadline: 40s
+  leader-elect-retry-period: 5s
+---
+apiVersion: v1alpha1
+kind: KubeSchedulerConfig
+extraArgs:
+  leader-elect-lease-duration: 60s
+  leader-elect-renew-deadline: 40s
+  leader-elect-retry-period: 5s
+---
+apiVersion: v1alpha1
+kind: KubeExternalManifestConfig
+name: kubelet-serving-cert-approver
+url: https://raw.githubusercontent.com/alex1989hu/kubelet-serving-cert-approver/main/deploy/standalone-install.yaml
+---
+apiVersion: v1alpha1
+kind: KubeExternalManifestConfig
+name: metrics-server
+url: https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
