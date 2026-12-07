@@ -29,3 +29,8 @@ name: nvidia_drm
 apiVersion: v1alpha1
 kind: KernelModuleConfig
 name: nvidia_modeset
+---
+apiVersion: v1alpha1
+kind: SysctlConfig
+params:
+  kernel.kexec_load_disabled: "1"
