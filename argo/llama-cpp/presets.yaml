@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: llama-cpp-presets
+data:
+  presets.ini: |
+    version = 1
+
+    [*]
+    jinja = true
+    dedup-cache-models = true
+
+    [gemma-4-12b]
+    hf-repo = ggml-org/gemma-4-12B-it-GGUF:Q4_0
+    c = 32768
+
+    [gemma-4-26b-a4b]
+    hf-repo = ggml-org/gemma-4-26B-A4B-it-GGUF:Q4_0
+    c = 32768
+
+    [qwen3-asr-1.7b]
+    hf-repo = ggml-org/Qwen3-ASR-1.7B-GGUF:Q8_0

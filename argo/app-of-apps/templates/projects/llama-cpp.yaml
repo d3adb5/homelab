@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: llama-cpp
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  description: Local LLM inference with llama.cpp
+
+  sourceRepos:
+    - {{ .Values.repository.homelab.url }}
+
+  destinations:
+    - namespace: {{ .Values.llamaCpp.namespace }}
+      server: https://kubernetes.default.svc
+
+  clusterResourceWhitelist:
+    - group: ''
+      kind: Namespace

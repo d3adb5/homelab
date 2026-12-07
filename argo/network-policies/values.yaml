@@ -13,6 +13,7 @@ denyIngress:
     - keycloak
     - cert-manager
     - crowdsec
+    - llama-cpp
 
 allowACME:
   namespaces:
@@ -25,6 +26,7 @@ allowTraefik:
   namespaces:
     - media
     - syncthing
+    - llama-cpp
     - monitoring
 
 allowNamespaceIngress:

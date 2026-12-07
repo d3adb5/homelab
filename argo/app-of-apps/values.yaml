@@ -67,6 +67,9 @@ longhorn:
 amdGpu:
   namespace: amd-gpu
 
+llamaCpp:
+  namespace: llama-cpp
+
 syncthing:
   namespace: syncthing
 
