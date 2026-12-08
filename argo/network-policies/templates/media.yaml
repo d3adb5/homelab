@@ -1,0 +1,83 @@
+{{- $ns := .Values.media.namespace -}}
+{{- $components := .Values.media.components -}}
+{{- range $target, $component := $components }}
+{{- $clients := list }}
+{{- range $client, $targets := $.Values.media.connections }}
+{{- if has $target $targets }}
+{{- $clients = append $clients $client }}
+{{- end }}
+{{- end }}
+{{- if $clients }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $target }}-allow-media-clients
+  namespace: {{ $ns }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml $component.labels | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        {{- range $clients }}
+        - podSelector:
+            matchLabels:
+              {{- toYaml (get $components .).labels | nindent 14 }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: {{ $component.port }}
+{{- end }}
+{{- end }}
+{{- range $source, $egress := .Values.media.egress }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $source }}-restrict-egress
+  namespace: {{ $ns }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- toYaml (get $components $source).labels | nindent 6 }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        {{- range $.Values.dns.addresses }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    {{- if $egress.internet }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- toYaml $.Values.privateRanges | nindent 14 }}
+      {{- with $egress.internetPorts }}
+      ports:
+        {{- range . }}
+        - protocol: TCP
+          port: {{ . }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+    {{- range (get $.Values.media.connections $source | default list) }}
+    {{- $target := get $components . }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- toYaml $target.labels | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ $target.port }}
+    {{- end }}
+{{- end }}

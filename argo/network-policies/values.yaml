@@ -36,8 +36,7 @@ allowTraefik:
     - monitoring
 
 allowNamespaceIngress:
-  namespaces:
-    - media
+  namespaces: []
 
 allowPrometheusScrape:
   namespaces:
@@ -90,6 +89,88 @@ lanCIDR: 192.168.1.0/24
 apiserver:
   addresses:
     - 192.168.1.11/32
+
+media:
+  namespace: media
+  components:
+    sonarr:
+      labels:
+        app.kubernetes.io/name: stateful
+        app.kubernetes.io/instance: sonarr
+      port: 8989
+    radarr:
+      labels:
+        app.kubernetes.io/name: stateful
+        app.kubernetes.io/instance: radarr
+      port: 7878
+    lidarr:
+      labels:
+        app.kubernetes.io/name: stateful
+        app.kubernetes.io/instance: lidarr
+      port: 8686
+    prowlarr:
+      labels:
+        app.kubernetes.io/name: stateful
+        app.kubernetes.io/instance: prowlarr
+      port: 9696
+    tautulli:
+      labels:
+        app.kubernetes.io/name: stateful
+        app.kubernetes.io/instance: tautulli
+    beets:
+      labels:
+        app.kubernetes.io/name: stateful
+        app.kubernetes.io/instance: beets
+    seerr:
+      labels:
+        app.kubernetes.io/name: seerr-chart
+    navidrome:
+      labels:
+        app.kubernetes.io/name: navidrome
+    unpackerr-sonarr:
+      labels:
+        app.kubernetes.io/name: unpackerr
+        app.kubernetes.io/instance: unpackerr-sonarr
+    unpackerr-radarr:
+      labels:
+        app.kubernetes.io/name: unpackerr
+        app.kubernetes.io/instance: unpackerr-radarr
+    qbittorrent:
+      labels:
+        app.kubernetes.io/name: qbittorrent
+      port: 8080
+    transmission:
+      labels:
+        app.kubernetes.io/name: transmission
+      port: 9091
+    plex:
+      labels:
+        app.kubernetes.io/name: plex-media-server
+      port: 32400
+    oauth2-proxy:
+      labels:
+        app.kubernetes.io/name: oauth2-proxy
+  connections:
+    prowlarr: [sonarr, radarr, lidarr]
+    sonarr: [prowlarr, qbittorrent, transmission, plex]
+    radarr: [prowlarr, qbittorrent, transmission, plex]
+    lidarr: [prowlarr, qbittorrent, transmission, plex]
+    seerr: [sonarr, radarr, plex]
+    tautulli: [plex]
+    unpackerr-sonarr: [sonarr]
+    unpackerr-radarr: [radarr]
+  egress:
+    sonarr: { internet: true }
+    radarr: { internet: true }
+    lidarr: { internet: true }
+    prowlarr: { internet: true }
+    seerr: { internet: true }
+    tautulli: { internet: true }
+    beets: { internet: true }
+    navidrome: { internet: true, internetPorts: [443] }
+    oauth2-proxy: { internet: true }
+    unpackerr-sonarr: { internet: false }
+    unpackerr-radarr: { internet: false }
 
 postgresClusters:
   - namespace: keycloak
