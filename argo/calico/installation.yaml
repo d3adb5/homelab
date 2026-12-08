@@ -19,7 +19,7 @@ spec:
         assignmentMode: Automatic
         disableBGPExport: false
         disableNewAllocations: false
-        blockSize: 22
+        blockSize: 26
         cidr: 10.244.0.0/16
         encapsulation: None
         natOutgoing: Enabled
