@@ -64,6 +64,14 @@ spec:
           annotations:
             metallb.io/loadBalancerIPs: "192.168.1.36"
         pms:
+          podSecurityContext:
+            seccompProfile:
+              type: RuntimeDefault
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ ALL ]
+              add: [ CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID ]
           storageClassName: longhorn
           configStorage: 10Gi
           resources:
