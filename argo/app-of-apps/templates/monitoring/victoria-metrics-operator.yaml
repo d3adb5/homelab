@@ -27,6 +27,10 @@ spec:
             prometheus_converter_add_argocd_ignore_annotations: true
             enable_converter_ownership: true
 
+          env:
+            - name: VM_ENABLESTRICTSECURITY
+              value: "true"
+
           admissionWebhooks:
             enabled: true
             policy: Ignore
