@@ -321,10 +321,6 @@ spec:
                 drop: [ ALL ]
             wait_for_lapi:
               securityContext:
-                runAsNonRoot: true
-                runAsUser: 65534
-                runAsGroup: 65534
-                readOnlyRootFilesystem: true
                 allowPrivilegeEscalation: false
                 capabilities:
                   drop: [ ALL ]
