@@ -28,7 +28,6 @@ spec:
             sum by (namespace, workload, binary) (
               increase(tetragon_policy_events_total{
                 policy="audit-exec-from-writable-paths",
-                workload!~"engine-image-ei-.*",
                 binary!="/usr/bin/runc"
               }[15m])
             ) > 0
@@ -39,8 +38,8 @@ spec:
             description: >-
               {{ $labels.binary }} executed a file under a writable path or a
               memfd. This is audit only and nothing was blocked. Exec probes
-              and host processes are not exported to the logs, so the metric
-              may be the only record.
+              are not exported to the logs, so the metric may be the only
+              record.
 
         - alert: TetragonPolicyNotLoaded
           expr: >-

@@ -17,3 +17,26 @@ blockedPathPrefixes:
   - /tmp/
   - /var/tmp/
   - /dev/shm/
+
+s6PathPrefixes:
+  - /run/s6/
+  - "/run/s6-rc:"
+  - /run/service/
+
+s6BinaryPrefixes:
+  - /package/admin/
+  - /command/
+  - /usr/bin/s6-
+
+plexCodecPrefixes:
+  - /config/Library/Application Support/Plex Media Server/Codecs/
+
+plexBinaries:
+  - /usr/lib/plexmediaserver/Plex Media Server
+  - /usr/lib/plexmediaserver/Plex Transcoder
+
+longhornEngineProbePaths:
+  - /data/longhorn
+
+longhornEngineProbeBinaries:
+  - /usr/bin/sh

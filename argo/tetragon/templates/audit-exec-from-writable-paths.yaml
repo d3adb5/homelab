@@ -1,3 +1,4 @@
+{{- $exempt := concat .Values.s6PathPrefixes .Values.plexCodecPrefixes -}}
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
@@ -19,5 +20,61 @@ spec:
               operator: Prefix
               values:
                 {{- toYaml .Values.writablePathPrefixes | nindent 16 }}
+            - index: 0
+              operator: NotPrefix
+              values:
+                {{- toYaml $exempt | nindent 16 }}
+            - index: 0
+              operator: NotEqual
+              values:
+                {{- toYaml .Values.longhornEngineProbePaths | nindent 16 }}
+          matchActions:
+            - action: Post
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                {{- toYaml .Values.s6PathPrefixes | nindent 16 }}
+          matchBinaries:
+            - operator: NotPrefix
+              values:
+                {{- toYaml .Values.s6BinaryPrefixes | nindent 16 }}
+          matchActions:
+            - action: Post
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                {{- toYaml .Values.plexCodecPrefixes | nindent 16 }}
+          matchBinaries:
+            - operator: NotIn
+              values:
+                {{- toYaml .Values.plexBinaries | nindent 16 }}
+          matchActions:
+            - action: Post
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchArgs:
+            - index: 0
+              operator: Equal
+              values:
+                {{- toYaml .Values.longhornEngineProbePaths | nindent 16 }}
+          matchBinaries:
+            - operator: NotIn
+              values:
+                {{- toYaml .Values.longhornEngineProbeBinaries | nindent 16 }}
           matchActions:
             - action: Post
