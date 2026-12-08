@@ -38,6 +38,21 @@ spec:
               hosts:
                 - requests.d3adb5.ca
 
+        securityContext:
+          readOnlyRootFilesystem: true
+
+        volumes:
+          - name: tmp
+            emptyDir: {}
+          - name: next-cache
+            emptyDir: {}
+
+        volumeMounts:
+          - name: tmp
+            mountPath: /tmp
+          - name: next-cache
+            mountPath: /app/.next/cache
+
         resources:
           requests:
             cpu: 200m
