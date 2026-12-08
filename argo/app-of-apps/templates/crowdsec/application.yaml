@@ -275,6 +275,13 @@ spec:
                       - 10.244.0.0/16
 
           lapi:
+            podSecurityContext:
+              seccompProfile:
+                type: RuntimeDefault
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ ALL ]
             affinity:
               {{- include "homelab.avoidControlPlane" . | nindent 14 }}
             env:
@@ -305,6 +312,22 @@ spec:
                 enabled: true
 
           agent:
+            podSecurityContext:
+              seccompProfile:
+                type: RuntimeDefault
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop: [ ALL ]
+            wait_for_lapi:
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 65534
+                runAsGroup: 65534
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ ALL ]
             isDeployment: true
             affinity:
               {{- include "homelab.avoidControlPlane" . | nindent 14 }}
