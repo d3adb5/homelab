@@ -10,6 +10,7 @@ spec:
     key: init.sql
   patroni:
     dynamicConfiguration:
+      failsafe_mode: true
       synchronous_mode: true
       postgresql:
         parameters:
