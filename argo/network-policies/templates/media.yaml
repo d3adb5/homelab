@@ -51,6 +51,12 @@ spec:
         - ipBlock:
             cidr: {{ . }}
         {{- end }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $.Values.dns.pods.namespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml $.Values.dns.pods.podSelector | nindent 14 }}
       ports:
         - port: 53
           protocol: UDP

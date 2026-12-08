@@ -58,6 +58,10 @@ dns:
   addresses:
     - 10.96.0.10/32
     - 169.254.169.254/32
+  pods:
+    namespace: kube-system
+    podSelector:
+      k8s-app: kube-dns
 
 privateRanges:
   - 10.0.0.0/8
