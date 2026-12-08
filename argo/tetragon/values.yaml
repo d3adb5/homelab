@@ -28,6 +28,12 @@ s6BinaryPrefixes:
   - /command/
   - /usr/bin/s6-
 
+s6InitPaths:
+  - /run/s6/basedir/bin/init
+
+s6InitBinaries:
+  - /bin/busybox
+
 plexCodecPrefixes:
   - /config/Library/Application Support/Plex Media Server/Codecs/
 
@@ -39,4 +45,4 @@ longhornEngineProbePaths:
   - /data/longhorn
 
 longhornEngineProbeBinaries:
-  - /usr/bin/sh
+  - /usr/bin/bash

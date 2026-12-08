@@ -40,10 +40,30 @@ spec:
               operator: Prefix
               values:
                 {{- toYaml .Values.s6PathPrefixes | nindent 16 }}
+            - index: 0
+              operator: NotEqual
+              values:
+                {{- toYaml .Values.s6InitPaths | nindent 16 }}
           matchBinaries:
             - operator: NotPrefix
               values:
                 {{- toYaml .Values.s6BinaryPrefixes | nindent 16 }}
+          matchActions:
+            - action: Post
+        - matchNamespaces:
+            - namespace: Pid
+              operator: NotIn
+              values:
+                - host_ns
+          matchArgs:
+            - index: 0
+              operator: Equal
+              values:
+                {{- toYaml .Values.s6InitPaths | nindent 16 }}
+          matchBinaries:
+            - operator: NotIn
+              values:
+                {{- toYaml .Values.s6InitBinaries | nindent 16 }}
           matchActions:
             - action: Post
         - matchNamespaces:
