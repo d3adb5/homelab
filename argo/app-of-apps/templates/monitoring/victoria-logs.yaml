@@ -120,6 +120,18 @@ spec:
             - effect: NoSchedule
               operator: Exists
 
+          podSecurityContext:
+            enabled: true
+            seccompProfile:
+              type: RuntimeDefault
+
+          securityContext:
+            enabled: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ ALL ]
+
           podMonitor:
             enabled: true
 
