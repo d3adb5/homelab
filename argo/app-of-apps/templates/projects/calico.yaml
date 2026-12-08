@@ -36,3 +36,5 @@ spec:
       kind: Whisker
     - group: projectcalico.org
       kind: FelixConfiguration
+    - group: projectcalico.org
+      kind: KubeControllersConfiguration

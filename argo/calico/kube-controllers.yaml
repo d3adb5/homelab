@@ -1,0 +1,10 @@
+apiVersion: projectcalico.org/v3
+kind: KubeControllersConfiguration
+metadata:
+  name: default
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  controllers:
+    loadBalancer:
+      assignIPs: RequestedServicesOnly
