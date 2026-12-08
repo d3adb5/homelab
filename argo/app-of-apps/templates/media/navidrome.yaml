@@ -66,6 +66,7 @@ spec:
                       ND_MUSICFOLDER: /music
                       ND_PROMETHEUS_ENABLED: "true"
                       ND_ENABLESHARING: "true"
+                      ND_ENABLEINSIGHTSCOLLECTOR: "false"
                       ND_EXTAUTH_TRUSTEDSOURCES: 10.244.0.0/16,192.168.1.0/27
                       ND_EXTAUTH_USERHEADER: X-Auth-Request-Preferred-Username
                       ND_EXTAUTH_LOGOUTURL: https://navidrome.d3adb5.ca/oauth2/sign_out
