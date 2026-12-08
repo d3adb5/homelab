@@ -31,6 +31,7 @@ spec:
             - hosts:
                 - plex.d3adb5.ca
               secretName: plex-media-server-tls
+        priorityClassName: gpu-workload
         extraEnv:
           # If redeploying, generate a new claim token through https://www.plex.tv/claim/
           PLEX_CLAIM: "claim-yMFJcyPEoiBfjsNiu9n6"
