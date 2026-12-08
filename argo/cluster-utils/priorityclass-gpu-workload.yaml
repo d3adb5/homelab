@@ -1,0 +1,8 @@
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: gpu-workload
+value: 100000
+preemptionPolicy: PreemptLowerPriority
+globalDefault: false
+description: Workloads pinned to a GPU node, allowed to preempt anything else scheduled there.
