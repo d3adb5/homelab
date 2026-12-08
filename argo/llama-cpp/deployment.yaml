@@ -35,6 +35,7 @@ spec:
             - -p
             - /archive/gguf
           securityContext:
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities:
               drop:
@@ -92,6 +93,7 @@ spec:
               memory: 10Gi
               nvidia.com/gpu: 1
           securityContext:
+            readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities:
               drop:
