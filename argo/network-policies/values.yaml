@@ -166,7 +166,7 @@ media:
     prowlarr: { internet: true }
     seerr: { internet: true }
     tautulli: { internet: true }
-    beets: { internet: true }
+    beets: { internet: true, internetPorts: [443] }
     navidrome: { internet: true, internetPorts: [443] }
     oauth2-proxy: { internet: true }
     unpackerr-sonarr: { internet: false }
