@@ -113,6 +113,8 @@ spec:
                 medium: Memory
             - name: tmp
               emptyDir: {}
+            - name: watch
+              emptyDir: {}
             - name: tv-library
               persistentVolumeClaim:
                 claimName: {{ .Values.media.libraries.tv.claimName }}
@@ -121,6 +123,8 @@ spec:
               mountPath: /run
             - name: tmp
               mountPath: /tmp
+            - name: watch
+              mountPath: /watch
             - name: tv-library
               mountPath: /downloads
           affinity:

@@ -113,6 +113,8 @@ spec:
                 medium: Memory
             - name: tmp
               emptyDir: {}
+            - name: watch
+              emptyDir: {}
             - name: music-library
               persistentVolumeClaim:
                 claimName: {{ .Values.media.libraries.music.claimName }}
@@ -121,6 +123,8 @@ spec:
               mountPath: /run
             - name: tmp
               mountPath: /tmp
+            - name: watch
+              mountPath: /watch
             - name: music-library
               mountPath: /downloads
           affinity:
