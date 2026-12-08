@@ -21,7 +21,7 @@ spec:
               {"event_set":["PROCESS_EXEC", "PROCESS_KPROBE", "PROCESS_LSM"]}
             exportDenyList: |-
               {"health_check":true}
-              {"namespace":["", "kube-system"]}
+              {"namespace":["", "kube-system"], "event_set":["PROCESS_EXEC", "PROCESS_KPROBE"]}
             prometheus:
               serviceMonitor:
                 enabled: true
