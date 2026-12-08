@@ -76,18 +76,36 @@ spec:
             annotations:
               cert-manager.io/cluster-issuer: letsencrypt
               traefik.ingress.kubernetes.io/router.middlewares: "{{ .Values.media.namespace }}-radarr-oauth2-proxy@kubernetescrd"
+          podSecurityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ ALL ]
           extraEnv:
             - name: TZ
               value: America/Vancouver
-            - name: PUID
-              value: "1000"
-            - name: PGID
-              value: "1000"
+            - name: S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES
+              value: "1"
           extraVolumes:
+            - name: run
+              emptyDir:
+                medium: Memory
+            - name: tmp
+              emptyDir: {}
             - name: movies-library
               persistentVolumeClaim:
                 claimName: {{ .Values.media.libraries.movies.claimName }}
           extraVolumeMounts:
+            - name: run
+              mountPath: /run
+            - name: tmp
+              mountPath: /tmp
             - name: movies-library
               mountPath: /downloads
             - name: config

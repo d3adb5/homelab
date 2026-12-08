@@ -30,14 +30,33 @@ spec:
             secretName: tautulli-tls
           annotations:
             cert-manager.io/cluster-issuer: letsencrypt
+        podSecurityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          seccompProfile:
+            type: RuntimeDefault
+        securityContext:
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ ALL ]
         extraEnv:
           - name: TZ
             value: America/Vancouver
-          - name: PUID
-            value: "1000"
-          - name: PGID
-            value: "1000"
+          - name: S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES
+            value: "1"
+        extraVolumes:
+          - name: run
+            emptyDir:
+              medium: Memory
+          - name: tmp
+            emptyDir: {}
         extraVolumeMounts:
+          - name: run
+            mountPath: /run
+          - name: tmp
+            mountPath: /tmp
           - name: config
             mountPath: /config
         extraVolumeClaimTemplates:
