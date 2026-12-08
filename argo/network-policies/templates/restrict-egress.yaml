@@ -1,0 +1,74 @@
+{{- range .Values.restrictEgress }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .name }}-restrict-egress
+  namespace: {{ .namespace }}
+spec:
+  podSelector:
+    {{- if .podSelector }}
+    matchLabels:
+      {{- toYaml .podSelector | nindent 6 }}
+    {{- else }}
+    {}
+    {{- end }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        {{- range $.Values.dns.addresses }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    {{- if .internet }}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- toYaml $.Values.privateRanges | nindent 14 }}
+      {{- with .internetPorts }}
+      ports:
+        {{- range . }}
+        - protocol: TCP
+          port: {{ . }}
+        {{- end }}
+      {{- end }}
+    {{- end }}
+    {{- if .lan }}
+    - to:
+        - ipBlock:
+            cidr: {{ $.Values.lanCIDR }}
+    {{- end }}
+    {{- if .apiserver }}
+    - to:
+        {{- range $.Values.apiserver.addresses }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+      ports:
+        - protocol: TCP
+          port: 6443
+    {{- end }}
+    {{- range .to }}
+    - to:
+        - {{- if .namespace }}
+          namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .namespace }}
+          {{- end }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .podSelector | nindent 14 }}
+      ports:
+        {{- range .ports }}
+        - protocol: TCP
+          port: {{ . }}
+        {{- end }}
+    {{- end }}
+{{- end }}

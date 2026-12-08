@@ -172,6 +172,51 @@ media:
     unpackerr-sonarr: { internet: false }
     unpackerr-radarr: { internet: false }
 
+restrictEgress:
+  - name: llama-cpp
+    namespace: llama-cpp
+    internet: true
+    internetPorts: [443]
+  - name: mc-router
+    namespace: minecraft
+    podSelector:
+      app.kubernetes.io/name: mc-router
+    apiserver: true
+    to:
+      - podSelector:
+          app.kubernetes.io/name: minecraft
+        ports: [25565]
+  - name: crowdsec-agent
+    namespace: crowdsec
+    podSelector:
+      k8s-app: crowdsec
+      type: agent
+    internet: true
+    internetPorts: [443]
+    to:
+      - podSelector:
+          k8s-app: crowdsec
+          type: lapi
+        ports: [8080]
+      - namespace: monitoring
+        podSelector:
+          app: server
+          app.kubernetes.io/name: victoria-logs-single
+        ports: [9428]
+  - name: crowdsec-lapi
+    namespace: crowdsec
+    podSelector:
+      k8s-app: crowdsec
+      type: lapi
+    internet: true
+    internetPorts: [443]
+  - name: syncthing
+    namespace: syncthing
+    podSelector:
+      app.kubernetes.io/name: syncthing
+    internet: true
+    lan: true
+
 postgresClusters:
   - namespace: keycloak
     cluster: keycloak
