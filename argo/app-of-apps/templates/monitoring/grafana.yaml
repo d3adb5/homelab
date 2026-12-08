@@ -122,10 +122,6 @@ spec:
                 gnetId: 12175
                 revision: 7
                 datasource: VictoriaMetrics
-              coredns:
-                gnetId: 15762
-                revision: 22
-                datasource: VictoriaMetrics
               postgresql:
                 gnetId: 9628
                 revision: 8
