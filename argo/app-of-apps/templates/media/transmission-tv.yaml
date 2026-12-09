@@ -58,7 +58,7 @@ spec:
           image:
             repository: lscr.io/linuxserver/transmission
             pullPolicy: IfNotPresent
-            tag: "4.1.4@sha256:fb8fe625941cf15eb69aba4e5c0a678e035ddb11605fd85af4516a4e641f2687"
+            tag: "4.1.4@sha256:54d90761b75cac1c2af6901ce6edaac037cbd77ce8624236321e33154602f76a"
           replicaCount: 1
           resources:
             requests:
