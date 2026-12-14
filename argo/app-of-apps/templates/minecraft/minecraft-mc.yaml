@@ -64,7 +64,7 @@ spec:
 
         mcbackup:
           enabled: true
-          pruneBackupDays: 7
+          pruneBackupsDays: 5
           persistence:
             storageClass: truenas-iscsi-hdd
             backupDir:
