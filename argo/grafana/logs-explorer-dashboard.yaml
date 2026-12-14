@@ -18,11 +18,30 @@ data:
       "templating": {
         "list": [
           {
+            "name": "search",
+            "label": "Search",
+            "description": "Case-insensitive text the message contains",
+            "type": "textbox",
+            "query": "",
+            "current": { "text": "", "value": "" },
+            "options": []
+          },
+          {
+            "name": "exclude",
+            "label": "Exclude",
+            "description": "Case-insensitive text the message does not contain",
+            "type": "textbox",
+            "query": "",
+            "current": { "text": "", "value": "" },
+            "options": []
+          },
+          {
             "name": "namespace",
             "label": "Namespace",
             "type": "query",
             "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
             "query": { "refId": "VariableQuery", "type": "fieldValue", "field": "kubernetes.pod_namespace", "limit": 0 },
+            "regex": "/.+/",
             "refresh": 2,
             "multi": true,
             "includeAll": true,
@@ -43,6 +62,7 @@ data:
               "query": "{kubernetes.pod_namespace=~\"$namespace\"}",
               "limit": 0
             },
+            "regex": "/.+/",
             "refresh": 2,
             "multi": true,
             "includeAll": true,
@@ -63,6 +83,7 @@ data:
               "query": "{kubernetes.pod_namespace=~\"$namespace\", kubernetes.pod_name=~\"$pod\"}",
               "limit": 0
             },
+            "regex": "/.+/",
             "refresh": 2,
             "multi": true,
             "includeAll": true,
@@ -72,29 +93,49 @@ data:
             "options": []
           },
           {
-            "name": "search",
-            "label": "Search",
-            "type": "textbox",
-            "query": "",
-            "current": { "text": "", "value": "" },
+            "name": "level",
+            "label": "Level",
+            "type": "custom",
+            "query": "critical,error,warning,info,debug,unknown",
+            "multi": true,
+            "includeAll": true,
+            "allValue": "*",
+            "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
             "options": []
+          },
+          {
+            "name": "logsql",
+            "label": "LogsQL",
+            "description": "Extra LogsQL filter, e.g. i(timeout) -\"GET /ready\"",
+            "type": "textbox",
+            "query": "*",
+            "current": { "text": "*", "value": "*" },
+            "options": []
+          },
+          {
+            "name": "Filters",
+            "label": "Filters",
+            "type": "adhoc",
+            "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+            "filters": []
           }
         ]
       },
       "panels": [
         {
           "id": 1,
-          "title": "Log volume by namespace",
+          "title": "Log volume by level",
           "type": "timeseries",
           "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
-          "gridPos": { "h": 6, "w": 24, "x": 0, "y": 0 },
+          "gridPos": { "h": 7, "w": 24, "x": 0, "y": 0 },
+          "maxDataPoints": 120,
           "targets": [
             {
               "refId": "A",
               "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
-              "queryType": "hits",
-              "fields": ["kubernetes.pod_namespace"],
-              "expr": "{kubernetes.pod_namespace=~\"$namespace\", kubernetes.pod_name=~\"$pod\", kubernetes.container_name=~\"$container\"} $search"
+              "queryType": "statsRange",
+              "legendFormat": "{{level}}",
+              "expr": "{kubernetes.pod_namespace=~\"$namespace\", kubernetes.pod_name=~\"$pod\", kubernetes.container_name=~\"$container\"} (* $logsql) (unset_field:=\"${search}\" OR _msg:~`(?i)${search:regex}`) (unset_field:=\"${exclude}\" OR -_msg:~`(?i)${exclude:regex}`) | format if (level:\"\" severity:*) \"<severity>\" as level | extract_regexp if (level:\"\") `(?i)\\blevel=\"?(?P<level>[a-z]+)` from _msg | extract_regexp if (level:\"\") `^(?:\\S+[ T]\\S+ |\\S+ )?[\\[<]?(?:\\x1b\\[\\d+m)?(?P<level>(?i:trace|debug|dbg|info|inf|notice|warn|warning|wrn|error|err|fatal|crit|critical|panic))\\b` from _msg | extract_regexp if (level:\"\") `^\\S+\\t(?P<level>[a-z]+)\\t` from _msg | extract_regexp if (level:\"\") `^(?P<level>[IWEF])\\d{4} \\d\\d:` from _msg | extract_regexp if (level:\"\") `^<(?P<level>[DIWEF])>` from _msg | format if (level:~`(?i)^(err|error|e|3)$`) \"error\" as level | format if (level:~`(?i)^(fatal|f|crit|critical|panic|alert|emerg|0|1|2)$`) \"critical\" as level | format if (level:~`(?i)^(warn|warning|wrn|w|4)$`) \"warning\" as level | format if (level:~`(?i)^(info|inf|i|notice|5|6)$`) \"info\" as level | format if (level:~`(?i)^(debug|dbg|d|trace|7)$`) \"debug\" as level | format if (-level:in(\"critical\",\"error\",\"warning\",\"info\",\"debug\")) \"unknown\" as level | filter level:in($level) | stats by (level) count() logs"
             }
           ],
           "fieldConfig": {
@@ -103,42 +144,500 @@ data:
                 "drawStyle": "bars",
                 "fillOpacity": 100,
                 "lineWidth": 0,
-                "stacking": { "mode": "normal", "group": "A" }
+                "barAlignment": 0,
+                "stacking": { "mode": "normal", "group": "A" },
+                "insertNulls": false,
+                "spanNulls": false
               },
-              "unit": "short"
+              "unit": "short",
+              "min": 0
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": { "id": "byName", "options": "critical" },
+                "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "purple" } }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "error" },
+                "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "warning" },
+                "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "yellow" } }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "info" },
+                "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "debug" },
+                "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "unknown" },
+                "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "#8e8e8e" } }]
+              }
+            ]
           },
           "options": {
-            "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+            "legend": { "displayMode": "list", "placement": "right", "showLegend": true },
             "tooltip": { "mode": "multi", "sort": "desc" }
           }
         },
         {
           "id": 2,
+          "title": "Level",
+          "type": "table",
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+          "gridPos": { "h": 9, "w": 4, "x": 0, "y": 7 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+              "queryType": "stats",
+              "expr": "{kubernetes.pod_namespace=~\"$namespace\", kubernetes.pod_name=~\"$pod\", kubernetes.container_name=~\"$container\"} (* $logsql) (unset_field:=\"${search}\" OR _msg:~`(?i)${search:regex}`) (unset_field:=\"${exclude}\" OR -_msg:~`(?i)${exclude:regex}`) | format if (level:\"\" severity:*) \"<severity>\" as level | extract_regexp if (level:\"\") `(?i)\\blevel=\"?(?P<level>[a-z]+)` from _msg | extract_regexp if (level:\"\") `^(?:\\S+[ T]\\S+ |\\S+ )?[\\[<]?(?:\\x1b\\[\\d+m)?(?P<level>(?i:trace|debug|dbg|info|inf|notice|warn|warning|wrn|error|err|fatal|crit|critical|panic))\\b` from _msg | extract_regexp if (level:\"\") `^\\S+\\t(?P<level>[a-z]+)\\t` from _msg | extract_regexp if (level:\"\") `^(?P<level>[IWEF])\\d{4} \\d\\d:` from _msg | extract_regexp if (level:\"\") `^<(?P<level>[DIWEF])>` from _msg | format if (level:~`(?i)^(err|error|e|3)$`) \"error\" as level | format if (level:~`(?i)^(fatal|f|crit|critical|panic|alert|emerg|0|1|2)$`) \"critical\" as level | format if (level:~`(?i)^(warn|warning|wrn|w|4)$`) \"warning\" as level | format if (level:~`(?i)^(info|inf|i|notice|5|6)$`) \"info\" as level | format if (level:~`(?i)^(debug|dbg|d|trace|7)$`) \"debug\" as level | format if (-level:in(\"critical\",\"error\",\"warning\",\"info\",\"debug\")) \"unknown\" as level | stats by (level) count() logs | sort by (logs desc) | limit 100"
+            }
+          ],
+          "transformations": [
+            { "id": "labelsToFields", "options": { "mode": "columns", "keepLabels": ["level"] } },
+            { "id": "merge", "options": {} },
+            { "id": "organize", "options": { "excludeByName": { "Time": true }, "indexByName": { "level": 0 } } }
+          ],
+          "fieldConfig": {
+            "defaults": { "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "inspect": false } },
+            "overrides": [
+              {
+                "matcher": { "id": "byName", "options": "level" },
+                "properties": [
+                  { "id": "displayName", "value": "Level" },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      {
+                        "type": "value",
+                        "options": {
+                          "critical": { "color": "purple", "index": 0 },
+                          "error": { "color": "red", "index": 1 },
+                          "warning": { "color": "yellow", "index": 2 },
+                          "info": { "color": "green", "index": 3 },
+                          "debug": { "color": "blue", "index": 4 },
+                          "unknown": { "color": "#8e8e8e", "index": 5 }
+                        }
+                      }
+                    ]
+                  },
+                  { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Show only this level",
+                        "url": "${__url.path}${__url.params:exclude:var-level}&var-level=${__value.raw}"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "matcher": { "id": "byType", "options": "number" },
+                "properties": [
+                  { "id": "displayName", "value": "Logs" },
+                  { "id": "min", "value": 0 },
+                  { "id": "custom.width", "value": 120 },
+                  { "id": "custom.cellOptions", "value": { "type": "gauge", "mode": "basic", "valueDisplayMode": "text" } },
+                  { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "footer": { "show": false, "reducer": ["sum"], "fields": "", "countRows": false },
+            "sortBy": [{ "displayName": "Logs", "desc": true }]
+          }
+        },
+        {
+          "id": 3,
+          "title": "Namespace",
+          "type": "table",
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+          "gridPos": { "h": 9, "w": 6, "x": 4, "y": 7 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+              "queryType": "stats",
+              "expr": "{kubernetes.pod_name=~\"$pod\", kubernetes.container_name=~\"$container\"} (* $logsql) (unset_field:=\"${search}\" OR _msg:~`(?i)${search:regex}`) (unset_field:=\"${exclude}\" OR -_msg:~`(?i)${exclude:regex}`) | format if (level:\"\" severity:*) \"<severity>\" as level | extract_regexp if (level:\"\") `(?i)\\blevel=\"?(?P<level>[a-z]+)` from _msg | extract_regexp if (level:\"\") `^(?:\\S+[ T]\\S+ |\\S+ )?[\\[<]?(?:\\x1b\\[\\d+m)?(?P<level>(?i:trace|debug|dbg|info|inf|notice|warn|warning|wrn|error|err|fatal|crit|critical|panic))\\b` from _msg | extract_regexp if (level:\"\") `^\\S+\\t(?P<level>[a-z]+)\\t` from _msg | extract_regexp if (level:\"\") `^(?P<level>[IWEF])\\d{4} \\d\\d:` from _msg | extract_regexp if (level:\"\") `^<(?P<level>[DIWEF])>` from _msg | format if (level:~`(?i)^(err|error|e|3)$`) \"error\" as level | format if (level:~`(?i)^(fatal|f|crit|critical|panic|alert|emerg|0|1|2)$`) \"critical\" as level | format if (level:~`(?i)^(warn|warning|wrn|w|4)$`) \"warning\" as level | format if (level:~`(?i)^(info|inf|i|notice|5|6)$`) \"info\" as level | format if (level:~`(?i)^(debug|dbg|d|trace|7)$`) \"debug\" as level | format if (-level:in(\"critical\",\"error\",\"warning\",\"info\",\"debug\")) \"unknown\" as level | filter level:in($level) | stats by (kubernetes.pod_namespace) count() logs | sort by (logs desc) | limit 100"
+            }
+          ],
+          "transformations": [
+            { "id": "labelsToFields", "options": { "mode": "columns", "keepLabels": ["kubernetes.pod_namespace"] } },
+            { "id": "merge", "options": {} },
+            {
+              "id": "organize",
+              "options": { "excludeByName": { "Time": true }, "indexByName": { "kubernetes.pod_namespace": 0 } }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": { "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "inspect": false } },
+            "overrides": [
+              {
+                "matcher": { "id": "byName", "options": "kubernetes.pod_namespace" },
+                "properties": [
+                  { "id": "displayName", "value": "Namespace" },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      { "type": "special", "options": { "match": "empty", "result": { "text": "(none)", "index": 0 } } }
+                    ]
+                  },
+                  { "id": "filterable", "value": true },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Show only this namespace",
+                        "url": "${__url.path}${__url.params:exclude:var-namespace,var-pod,var-container}&var-namespace=${__value.raw}&var-pod=%24__all&var-container=%24__all"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "matcher": { "id": "byType", "options": "number" },
+                "properties": [
+                  { "id": "displayName", "value": "Logs" },
+                  { "id": "min", "value": 0 },
+                  { "id": "custom.width", "value": 120 },
+                  { "id": "custom.cellOptions", "value": { "type": "gauge", "mode": "basic", "valueDisplayMode": "text" } },
+                  { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "footer": { "show": false, "reducer": ["sum"], "fields": "", "countRows": false },
+            "sortBy": [{ "displayName": "Logs", "desc": true }]
+          }
+        },
+        {
+          "id": 4,
+          "title": "Pod",
+          "type": "table",
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+          "gridPos": { "h": 9, "w": 8, "x": 10, "y": 7 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+              "queryType": "stats",
+              "expr": "{kubernetes.pod_namespace=~\"$namespace\", kubernetes.container_name=~\"$container\"} (* $logsql) (unset_field:=\"${search}\" OR _msg:~`(?i)${search:regex}`) (unset_field:=\"${exclude}\" OR -_msg:~`(?i)${exclude:regex}`) | format if (level:\"\" severity:*) \"<severity>\" as level | extract_regexp if (level:\"\") `(?i)\\blevel=\"?(?P<level>[a-z]+)` from _msg | extract_regexp if (level:\"\") `^(?:\\S+[ T]\\S+ |\\S+ )?[\\[<]?(?:\\x1b\\[\\d+m)?(?P<level>(?i:trace|debug|dbg|info|inf|notice|warn|warning|wrn|error|err|fatal|crit|critical|panic))\\b` from _msg | extract_regexp if (level:\"\") `^\\S+\\t(?P<level>[a-z]+)\\t` from _msg | extract_regexp if (level:\"\") `^(?P<level>[IWEF])\\d{4} \\d\\d:` from _msg | extract_regexp if (level:\"\") `^<(?P<level>[DIWEF])>` from _msg | format if (level:~`(?i)^(err|error|e|3)$`) \"error\" as level | format if (level:~`(?i)^(fatal|f|crit|critical|panic|alert|emerg|0|1|2)$`) \"critical\" as level | format if (level:~`(?i)^(warn|warning|wrn|w|4)$`) \"warning\" as level | format if (level:~`(?i)^(info|inf|i|notice|5|6)$`) \"info\" as level | format if (level:~`(?i)^(debug|dbg|d|trace|7)$`) \"debug\" as level | format if (-level:in(\"critical\",\"error\",\"warning\",\"info\",\"debug\")) \"unknown\" as level | filter level:in($level) | stats by (kubernetes.pod_name) count() logs | sort by (logs desc) | limit 100"
+            }
+          ],
+          "transformations": [
+            { "id": "labelsToFields", "options": { "mode": "columns", "keepLabels": ["kubernetes.pod_name"] } },
+            { "id": "merge", "options": {} },
+            {
+              "id": "organize",
+              "options": { "excludeByName": { "Time": true }, "indexByName": { "kubernetes.pod_name": 0 } }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": { "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "inspect": false } },
+            "overrides": [
+              {
+                "matcher": { "id": "byName", "options": "kubernetes.pod_name" },
+                "properties": [
+                  { "id": "displayName", "value": "Pod" },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      { "type": "special", "options": { "match": "empty", "result": { "text": "(none)", "index": 0 } } }
+                    ]
+                  },
+                  { "id": "filterable", "value": true },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Show only this pod",
+                        "url": "${__url.path}${__url.params:exclude:var-pod,var-container}&var-pod=${__value.raw}&var-container=%24__all"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "matcher": { "id": "byType", "options": "number" },
+                "properties": [
+                  { "id": "displayName", "value": "Logs" },
+                  { "id": "min", "value": 0 },
+                  { "id": "custom.width", "value": 120 },
+                  { "id": "custom.cellOptions", "value": { "type": "gauge", "mode": "basic", "valueDisplayMode": "text" } },
+                  { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "footer": { "show": false, "reducer": ["sum"], "fields": "", "countRows": false },
+            "sortBy": [{ "displayName": "Logs", "desc": true }]
+          }
+        },
+        {
+          "id": 5,
+          "title": "Container",
+          "type": "table",
+          "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+          "gridPos": { "h": 9, "w": 6, "x": 18, "y": 7 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+              "queryType": "stats",
+              "expr": "{kubernetes.pod_namespace=~\"$namespace\", kubernetes.pod_name=~\"$pod\"} (* $logsql) (unset_field:=\"${search}\" OR _msg:~`(?i)${search:regex}`) (unset_field:=\"${exclude}\" OR -_msg:~`(?i)${exclude:regex}`) | format if (level:\"\" severity:*) \"<severity>\" as level | extract_regexp if (level:\"\") `(?i)\\blevel=\"?(?P<level>[a-z]+)` from _msg | extract_regexp if (level:\"\") `^(?:\\S+[ T]\\S+ |\\S+ )?[\\[<]?(?:\\x1b\\[\\d+m)?(?P<level>(?i:trace|debug|dbg|info|inf|notice|warn|warning|wrn|error|err|fatal|crit|critical|panic))\\b` from _msg | extract_regexp if (level:\"\") `^\\S+\\t(?P<level>[a-z]+)\\t` from _msg | extract_regexp if (level:\"\") `^(?P<level>[IWEF])\\d{4} \\d\\d:` from _msg | extract_regexp if (level:\"\") `^<(?P<level>[DIWEF])>` from _msg | format if (level:~`(?i)^(err|error|e|3)$`) \"error\" as level | format if (level:~`(?i)^(fatal|f|crit|critical|panic|alert|emerg|0|1|2)$`) \"critical\" as level | format if (level:~`(?i)^(warn|warning|wrn|w|4)$`) \"warning\" as level | format if (level:~`(?i)^(info|inf|i|notice|5|6)$`) \"info\" as level | format if (level:~`(?i)^(debug|dbg|d|trace|7)$`) \"debug\" as level | format if (-level:in(\"critical\",\"error\",\"warning\",\"info\",\"debug\")) \"unknown\" as level | filter level:in($level) | stats by (kubernetes.container_name) count() logs | sort by (logs desc) | limit 100"
+            }
+          ],
+          "transformations": [
+            { "id": "labelsToFields", "options": { "mode": "columns", "keepLabels": ["kubernetes.container_name"] } },
+            { "id": "merge", "options": {} },
+            {
+              "id": "organize",
+              "options": { "excludeByName": { "Time": true }, "indexByName": { "kubernetes.container_name": 0 } }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": { "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "inspect": false } },
+            "overrides": [
+              {
+                "matcher": { "id": "byName", "options": "kubernetes.container_name" },
+                "properties": [
+                  { "id": "displayName", "value": "Container" },
+                  {
+                    "id": "mappings",
+                    "value": [
+                      { "type": "special", "options": { "match": "empty", "result": { "text": "(none)", "index": 0 } } }
+                    ]
+                  },
+                  { "id": "filterable", "value": true },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Show only this container",
+                        "url": "${__url.path}${__url.params:exclude:var-container}&var-container=${__value.raw}"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "matcher": { "id": "byType", "options": "number" },
+                "properties": [
+                  { "id": "displayName", "value": "Logs" },
+                  { "id": "min", "value": 0 },
+                  { "id": "custom.width", "value": 120 },
+                  { "id": "custom.cellOptions", "value": { "type": "gauge", "mode": "basic", "valueDisplayMode": "text" } },
+                  { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "footer": { "show": false, "reducer": ["sum"], "fields": "", "countRows": false },
+            "sortBy": [{ "displayName": "Logs", "desc": true }]
+          }
+        },
+        {
+          "id": 6,
           "title": "Logs",
           "type": "logs",
           "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
-          "gridPos": { "h": 18, "w": 24, "x": 0, "y": 6 },
+          "gridPos": { "h": 22, "w": 24, "x": 0, "y": 16 },
           "targets": [
             {
               "refId": "A",
               "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
               "queryType": "instant",
               "maxLines": 1000,
-              "expr": "{kubernetes.pod_namespace=~\"$namespace\", kubernetes.pod_name=~\"$pod\", kubernetes.container_name=~\"$container\"} $search"
+              "direction": "desc",
+              "expr": "{kubernetes.pod_namespace=~\"$namespace\", kubernetes.pod_name=~\"$pod\", kubernetes.container_name=~\"$container\"} (* $logsql) (unset_field:=\"${search}\" OR _msg:~`(?i)${search:regex}`) (unset_field:=\"${exclude}\" OR -_msg:~`(?i)${exclude:regex}`) | format if (level:\"\" severity:*) \"<severity>\" as level | extract_regexp if (level:\"\") `(?i)\\blevel=\"?(?P<level>[a-z]+)` from _msg | extract_regexp if (level:\"\") `^(?:\\S+[ T]\\S+ |\\S+ )?[\\[<]?(?:\\x1b\\[\\d+m)?(?P<level>(?i:trace|debug|dbg|info|inf|notice|warn|warning|wrn|error|err|fatal|crit|critical|panic))\\b` from _msg | extract_regexp if (level:\"\") `^\\S+\\t(?P<level>[a-z]+)\\t` from _msg | extract_regexp if (level:\"\") `^(?P<level>[IWEF])\\d{4} \\d\\d:` from _msg | extract_regexp if (level:\"\") `^<(?P<level>[DIWEF])>` from _msg | format if (level:~`(?i)^(err|error|e|3)$`) \"error\" as level | format if (level:~`(?i)^(fatal|f|crit|critical|panic|alert|emerg|0|1|2)$`) \"critical\" as level | format if (level:~`(?i)^(warn|warning|wrn|w|4)$`) \"warning\" as level | format if (level:~`(?i)^(info|inf|i|notice|5|6)$`) \"info\" as level | format if (level:~`(?i)^(debug|dbg|d|trace|7)$`) \"debug\" as level | format if (-level:in(\"critical\",\"error\",\"warning\",\"info\",\"debug\")) \"unknown\" as level | filter level:in($level) | format if (process_exec.process.binary:* process_exec.process.pod.name:*) \"exec <process_exec.process.pod.namespace>/<process_exec.process.pod.name> <process_exec.process.binary> <process_exec.process.arguments>\" as _msg | format if (process_exec.process.binary:* -process_exec.process.pod.name:*) \"exec <process_exec.process.binary> <process_exec.process.arguments>\" as _msg | format if (process_lsm.process.binary:*) \"lsm <process_lsm.policy_name> <process_lsm.function_name> <process_lsm.process.binary> <process_lsm.process.arguments>\" as _msg"
             }
           ],
           "options": {
             "showTime": true,
+            "timestampResolution": "ms",
             "showLabels": false,
             "showCommonLabels": false,
+            "displayedFields": [
+              "kubernetes.pod_namespace",
+              "kubernetes.pod_name",
+              "kubernetes.container_name",
+              "hostname",
+              "app_name",
+              "___LOG_LINE_BODY___"
+            ],
             "wrapLogMessage": true,
             "prettifyLogMessage": false,
+            "syntaxHighlighting": true,
             "enableLogDetails": true,
+            "enableInfiniteScrolling": true,
+            "showControls": true,
             "dedupStrategy": "none",
             "sortOrder": "Descending"
           }
+        },
+        {
+          "id": 7,
+          "title": "Log table",
+          "type": "row",
+          "collapsed": true,
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 38 },
+          "panels": [
+            {
+              "id": 8,
+              "title": "Log table",
+              "type": "table",
+              "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+              "gridPos": { "h": 22, "w": 24, "x": 0, "y": 39 },
+              "targets": [
+                {
+                  "refId": "A",
+                  "datasource": { "type": "victoriametrics-logs-datasource", "uid": "victorialogs" },
+                  "queryType": "instant",
+                  "maxLines": 1000,
+                  "direction": "desc",
+                  "expr": "{kubernetes.pod_namespace=~\"$namespace\", kubernetes.pod_name=~\"$pod\", kubernetes.container_name=~\"$container\"} (* $logsql) (unset_field:=\"${search}\" OR _msg:~`(?i)${search:regex}`) (unset_field:=\"${exclude}\" OR -_msg:~`(?i)${exclude:regex}`) | format if (level:\"\" severity:*) \"<severity>\" as level | extract_regexp if (level:\"\") `(?i)\\blevel=\"?(?P<level>[a-z]+)` from _msg | extract_regexp if (level:\"\") `^(?:\\S+[ T]\\S+ |\\S+ )?[\\[<]?(?:\\x1b\\[\\d+m)?(?P<level>(?i:trace|debug|dbg|info|inf|notice|warn|warning|wrn|error|err|fatal|crit|critical|panic))\\b` from _msg | extract_regexp if (level:\"\") `^\\S+\\t(?P<level>[a-z]+)\\t` from _msg | extract_regexp if (level:\"\") `^(?P<level>[IWEF])\\d{4} \\d\\d:` from _msg | extract_regexp if (level:\"\") `^<(?P<level>[DIWEF])>` from _msg | format if (level:~`(?i)^(err|error|e|3)$`) \"error\" as level | format if (level:~`(?i)^(fatal|f|crit|critical|panic|alert|emerg|0|1|2)$`) \"critical\" as level | format if (level:~`(?i)^(warn|warning|wrn|w|4)$`) \"warning\" as level | format if (level:~`(?i)^(info|inf|i|notice|5|6)$`) \"info\" as level | format if (level:~`(?i)^(debug|dbg|d|trace|7)$`) \"debug\" as level | format if (-level:in(\"critical\",\"error\",\"warning\",\"info\",\"debug\")) \"unknown\" as level | filter level:in($level) | format if (process_exec.process.binary:* process_exec.process.pod.name:*) \"exec <process_exec.process.pod.namespace>/<process_exec.process.pod.name> <process_exec.process.binary> <process_exec.process.arguments>\" as _msg | format if (process_exec.process.binary:* -process_exec.process.pod.name:*) \"exec <process_exec.process.binary> <process_exec.process.arguments>\" as _msg | format if (process_lsm.process.binary:*) \"lsm <process_lsm.policy_name> <process_lsm.function_name> <process_lsm.process.binary> <process_lsm.process.arguments>\" as _msg | fields _time, level, kubernetes.pod_namespace, kubernetes.pod_name, kubernetes.container_name, hostname, app_name, _msg"
+                }
+              ],
+              "transformations": [
+                {
+                  "id": "extractFields",
+                  "options": { "source": "labels", "format": "json", "replace": false, "keepTime": false }
+                },
+                {
+                  "id": "organize",
+                  "options": {
+                    "excludeByName": {
+                      "labels": true,
+                      "id": true,
+                      "streams": true,
+                      "streamId": true,
+                      "detected_level": true
+                    },
+                    "indexByName": {
+                      "Time": 0,
+                      "level": 1,
+                      "kubernetes.pod_namespace": 2,
+                      "kubernetes.pod_name": 3,
+                      "kubernetes.container_name": 4,
+                      "hostname": 5,
+                      "app_name": 6,
+                      "Line": 7
+                    }
+                  }
+                }
+              ],
+              "fieldConfig": {
+                "defaults": {
+                  "custom": { "align": "auto", "cellOptions": { "type": "auto" }, "filterable": true, "inspect": true }
+                },
+                "overrides": [
+                  {
+                    "matcher": { "id": "byName", "options": "Time" },
+                    "properties": [
+                      { "id": "unit", "value": "time:YYYY-MM-DD HH:mm:ss.SSS" },
+                      { "id": "custom.width", "value": 200 }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "level" },
+                    "properties": [
+                      { "id": "displayName", "value": "Level" },
+                      {
+                        "id": "mappings",
+                        "value": [
+                          {
+                            "type": "value",
+                            "options": {
+                              "critical": { "color": "purple", "index": 0 },
+                              "error": { "color": "red", "index": 1 },
+                              "warning": { "color": "yellow", "index": 2 },
+                              "info": { "color": "green", "index": 3 },
+                              "debug": { "color": "blue", "index": 4 },
+                              "unknown": { "color": "#8e8e8e", "index": 5 }
+                            }
+                          }
+                        ]
+                      },
+                      { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+                      { "id": "custom.width", "value": 90 }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "kubernetes.pod_namespace" },
+                    "properties": [
+                      { "id": "displayName", "value": "Namespace" },
+                      { "id": "filterable", "value": true },
+                      { "id": "custom.width", "value": 160 }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "kubernetes.pod_name" },
+                    "properties": [
+                      { "id": "displayName", "value": "Pod" },
+                      { "id": "filterable", "value": true },
+                      { "id": "custom.width", "value": 260 }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "kubernetes.container_name" },
+                    "properties": [
+                      { "id": "displayName", "value": "Container" },
+                      { "id": "filterable", "value": true },
+                      { "id": "custom.width", "value": 160 }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "hostname" },
+                    "properties": [
+                      { "id": "displayName", "value": "Host" },
+                      { "id": "filterable", "value": true },
+                      { "id": "custom.width", "value": 120 }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "app_name" },
+                    "properties": [
+                      { "id": "displayName", "value": "App" },
+                      { "id": "filterable", "value": true },
+                      { "id": "custom.width", "value": 120 }
+                    ]
+                  },
+                  {
+                    "matcher": { "id": "byName", "options": "Line" },
+                    "properties": [
+                      { "id": "displayName", "value": "Message" },
+                      { "id": "custom.filterable", "value": false }
+                    ]
+                  }
+                ]
+              },
+              "options": {
+                "showHeader": true,
+                "cellHeight": "sm",
+                "footer": { "show": false, "reducer": ["sum"], "fields": "", "countRows": false },
+                "sortBy": [{ "displayName": "Time", "desc": true }]
+              }
+            }
+          ]
         }
       ]
     }
