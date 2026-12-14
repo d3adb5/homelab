@@ -16,7 +16,7 @@ spec:
             )
               * on (instance) group_left (nodename) node_uname_info
               * on (nodename) group_left ()
-                label_replace(kube_node_role{role="control-plane"}, "nodename", "$1", "node", "(.*)")
+                label_replace(last_over_time(kube_node_role{role="control-plane"}[1h]), "nodename", "$1", "node", "(.*)")
               > 0.05
           for: 5m
           labels:
