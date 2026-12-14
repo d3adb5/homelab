@@ -1,0 +1,1667 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: node-allocation-dashboard
+  labels:
+    grafana_dashboard: "1"
+data:
+  node-allocation.json: |
+    {
+      "title": "Node Allocation",
+      "uid": "node-allocation",
+      "tags": ["kubernetes", "nodes", "capacity"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "editable": true,
+      "graphTooltip": 1,
+      "refresh": "1m",
+      "time": { "from": "now-24h", "to": "now" },
+      "templating": {
+        "list": [
+          {
+            "name": "node",
+            "label": "Node",
+            "type": "query",
+            "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+            "query": {
+              "query": "label_values(kube_node_info{job=\"kube-state-metrics\"}, node)",
+              "refId": "PrometheusVariableQueryEditor-VariableQuery"
+            },
+            "definition": "label_values(kube_node_info{job=\"kube-state-metrics\"}, node)",
+            "refresh": 2,
+            "multi": true,
+            "includeAll": true,
+            "allValue": ".+",
+            "sort": 1,
+            "current": { "selected": true, "text": ["All"], "value": ["$__all"] },
+            "options": []
+          }
+        ]
+      },
+      "panels": [
+        {
+          "id": 1,
+          "type": "row",
+          "title": "Allocation vs allocatable (now)",
+          "collapsed": false,
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 },
+          "panels": []
+        },
+        {
+          "id": 2,
+          "type": "bargauge",
+          "title": "CPU requests",
+          "description": "Sum of effective CPU requests of Pending/Running Pods (max of app containers and largest init container), as a share of node allocatable. This is what the scheduler fills.",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 7, "w": 8, "x": 0, "y": 1 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "decimals": 0,
+              "min": 0,
+              "max": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 0.8 },
+                  { "color": "red", "value": 0.95 }
+                ]
+              },
+              "color": { "mode": "thresholds" }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "valueMode": "color",
+            "showUnfilled": true,
+            "namePlacement": "left",
+            "sizing": "auto",
+            "minVizHeight": 16,
+            "maxVizHeight": 300,
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+          }
+        },
+        {
+          "id": 3,
+          "type": "bargauge",
+          "title": "CPU limits",
+          "description": "Sum of CPU limits as a share of allocatable. Containers without a CPU limit are not counted, so this understates the real ceiling.",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 7, "w": 8, "x": 8, "y": 1 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "decimals": 0,
+              "min": 0,
+              "max": 1.5,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 0.8 },
+                  { "color": "red", "value": 1 }
+                ]
+              },
+              "color": { "mode": "thresholds" }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "valueMode": "color",
+            "showUnfilled": true,
+            "namePlacement": "left",
+            "sizing": "auto",
+            "minVizHeight": 16,
+            "maxVizHeight": 300,
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+          }
+        },
+        {
+          "id": 4,
+          "type": "bargauge",
+          "title": "CPU used",
+          "description": "Node CPU busy time (node-exporter, excluding idle, iowait and steal) as a share of allocatable. Includes system daemons outside Pods.",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 7, "w": 8, "x": 16, "y": 1 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (label_replace(sum by (nodename) ((sum by (instance) (rate(node_cpu_seconds_total{job=\"node-exporter\", mode!~\"idle|iowait|steal\"}[5m]))) * on (instance) group_left (nodename) node_uname_info{job=\"node-exporter\", nodename=~\"$node\"}), \"node\", \"$1\", \"nodename\", \"(.*)\"))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "decimals": 0,
+              "min": 0,
+              "max": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 0.8 },
+                  { "color": "red", "value": 0.95 }
+                ]
+              },
+              "color": { "mode": "thresholds" }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "valueMode": "color",
+            "showUnfilled": true,
+            "namePlacement": "left",
+            "sizing": "auto",
+            "minVizHeight": 16,
+            "maxVizHeight": 300,
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+          }
+        },
+        {
+          "id": 5,
+          "type": "bargauge",
+          "title": "Memory requests",
+          "description": "Sum of effective memory requests of Pending/Running Pods as a share of node allocatable. This is what the scheduler fills.",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 7, "w": 8, "x": 0, "y": 8 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "decimals": 0,
+              "min": 0,
+              "max": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 0.8 },
+                  { "color": "red", "value": 0.95 }
+                ]
+              },
+              "color": { "mode": "thresholds" }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "valueMode": "color",
+            "showUnfilled": true,
+            "namePlacement": "left",
+            "sizing": "auto",
+            "minVizHeight": 16,
+            "maxVizHeight": 300,
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+          }
+        },
+        {
+          "id": 6,
+          "type": "bargauge",
+          "title": "Memory limits",
+          "description": "Sum of memory limits as a share of allocatable. Above 100% the node is overcommitted: if every Pod hits its limit, something gets OOM-killed or evicted. Containers without a limit are not counted.",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 7, "w": 8, "x": 8, "y": 8 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "decimals": 0,
+              "min": 0,
+              "max": 1.5,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 0.8 },
+                  { "color": "red", "value": 1 }
+                ]
+              },
+              "color": { "mode": "thresholds" }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "valueMode": "color",
+            "showUnfilled": true,
+            "namePlacement": "left",
+            "sizing": "auto",
+            "minVizHeight": 16,
+            "maxVizHeight": 300,
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+          }
+        },
+        {
+          "id": 7,
+          "type": "bargauge",
+          "title": "Memory used",
+          "description": "Node memory in use (MemTotal - MemAvailable) as a share of allocatable. Includes system daemons and kernel outside Pods, so it can exceed 100%.",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 7, "w": 8, "x": 16, "y": 8 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (label_replace(sum by (nodename) ((node_memory_MemTotal_bytes{job=\"node-exporter\"} - node_memory_MemAvailable_bytes{job=\"node-exporter\"}) * on (instance) group_left (nodename) node_uname_info{job=\"node-exporter\", nodename=~\"$node\"}), \"node\", \"$1\", \"nodename\", \"(.*)\"))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "time_series"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "decimals": 0,
+              "min": 0,
+              "max": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  { "color": "green", "value": null },
+                  { "color": "yellow", "value": 0.8 },
+                  { "color": "red", "value": 0.95 }
+                ]
+              },
+              "color": { "mode": "thresholds" }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "displayMode": "gradient",
+            "valueMode": "color",
+            "showUnfilled": true,
+            "namePlacement": "left",
+            "sizing": "auto",
+            "minVizHeight": 16,
+            "maxVizHeight": 300,
+            "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+          }
+        },
+        {
+          "id": 8,
+          "type": "row",
+          "title": "Per-node summary",
+          "collapsed": false,
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 15 },
+          "panels": []
+        },
+        {
+          "id": 9,
+          "type": "table",
+          "title": "CPU per node",
+          "description": "Absolute values in cores. Used is node-level busy CPU from node-exporter; Pods used is the cAdvisor sum over containers.",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "B",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}))",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "C",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "D",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}))",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "E",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "F",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (label_replace(sum by (nodename) ((sum by (instance) (rate(node_cpu_seconds_total{job=\"node-exporter\", mode!~\"idle|iowait|steal\"}[5m]))) * on (instance) group_left (nodename) node_uname_info{job=\"node-exporter\", nodename=~\"$node\"}), \"node\", \"$1\", \"nodename\", \"(.*)\"))",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "G",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (rate(container_cpu_usage_seconds_total{job=\"kubelet\", metrics_path=\"/metrics/cadvisor\", node=~\"$node\", container!=\"\", image!=\"\"}[5m]))",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "H",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (label_replace(sum by (nodename) ((sum by (instance) (rate(node_cpu_seconds_total{job=\"node-exporter\", mode!~\"idle|iowait|steal\"}[5m]))) * on (instance) group_left (nodename) node_uname_info{job=\"node-exporter\", nodename=~\"$node\"}), \"node\", \"$1\", \"nodename\", \"(.*)\"))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            { "id": "merge", "options": {} },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": { "Time": true },
+                "indexByName": {
+                  "node": 0,
+                  "Value #A": 1,
+                  "Value #B": 2,
+                  "Value #C": 3,
+                  "Value #D": 4,
+                  "Value #E": 5,
+                  "Value #F": 6,
+                  "Value #G": 7,
+                  "Value #H": 8
+                },
+                "renameByName": {}
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": { "custom": { "align": "auto", "filterable": false }, "unit": "short" },
+            "overrides": [
+              {
+                "matcher": { "id": "byName", "options": "Value #A" },
+                "properties": [
+                  { "id": "displayName", "value": "Allocatable" },
+                  { "id": "unit", "value": "cores" },
+                  { "id": "decimals", "value": 2 }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #B" },
+                "properties": [
+                  { "id": "displayName", "value": "Requested" },
+                  { "id": "unit", "value": "cores" },
+                  { "id": "decimals", "value": 2 }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #C" },
+                "properties": [
+                  { "id": "displayName", "value": "Req %" },
+                  { "id": "unit", "value": "percentunit" },
+                  { "id": "min", "value": 0 },
+                  { "id": "max", "value": 1 },
+                  { "id": "decimals", "value": 0 },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        { "color": "green", "value": null },
+                        { "color": "yellow", "value": 0.8 },
+                        { "color": "red", "value": 0.95 }
+                      ]
+                    }
+                  },
+                  { "id": "color", "value": { "mode": "thresholds" } },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": { "type": "gauge", "mode": "basic", "valueDisplayMode": "text" }
+                  }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #D" },
+                "properties": [
+                  { "id": "displayName", "value": "Limits" },
+                  { "id": "unit", "value": "cores" },
+                  { "id": "decimals", "value": 2 }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #E" },
+                "properties": [
+                  { "id": "displayName", "value": "Lim %" },
+                  { "id": "unit", "value": "percentunit" },
+                  { "id": "min", "value": 0 },
+                  { "id": "max", "value": 1.5 },
+                  { "id": "decimals", "value": 0 },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        { "color": "green", "value": null },
+                        { "color": "yellow", "value": 0.8 },
+                        { "color": "red", "value": 1 }
+                      ]
+                    }
+                  },
+                  { "id": "color", "value": { "mode": "thresholds" } },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": { "type": "gauge", "mode": "basic", "valueDisplayMode": "text" }
+                  }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #F" },
+                "properties": [
+                  { "id": "displayName", "value": "Used" },
+                  { "id": "unit", "value": "cores" },
+                  { "id": "decimals", "value": 2 }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #G" },
+                "properties": [
+                  { "id": "displayName", "value": "Pods used" },
+                  { "id": "unit", "value": "cores" },
+                  { "id": "decimals", "value": 2 }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #H" },
+                "properties": [
+                  { "id": "displayName", "value": "Used %" },
+                  { "id": "unit", "value": "percentunit" },
+                  { "id": "min", "value": 0 },
+                  { "id": "max", "value": 1 },
+                  { "id": "decimals", "value": 0 },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        { "color": "green", "value": null },
+                        { "color": "yellow", "value": 0.8 },
+                        { "color": "red", "value": 0.95 }
+                      ]
+                    }
+                  },
+                  { "id": "color", "value": { "mode": "thresholds" } },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": { "type": "gauge", "mode": "basic", "valueDisplayMode": "text" }
+                  }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "node" },
+                "properties": [
+                  { "id": "displayName", "value": "Node" },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Pods on ${__data.fields.node}",
+                        "url": "/d/200ac8fdbfbb74b39aff88118e4d1c2c?var-node=${__data.fields.node}&${__url_time_range}"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "footer": { "show": false },
+            "sortBy": [{ "displayName": "Req %", "desc": true }]
+          }
+        },
+        {
+          "id": 10,
+          "type": "table",
+          "title": "Memory per node",
+          "description": "Used is node-level MemTotal - MemAvailable from node-exporter; Pods used is the cAdvisor working set sum over containers.",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "B",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}))",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "C",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "D",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}))",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "E",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "F",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (label_replace(sum by (nodename) ((node_memory_MemTotal_bytes{job=\"node-exporter\"} - node_memory_MemAvailable_bytes{job=\"node-exporter\"}) * on (instance) group_left (nodename) node_uname_info{job=\"node-exporter\", nodename=~\"$node\"}), \"node\", \"$1\", \"nodename\", \"(.*)\"))",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "G",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (container_memory_working_set_bytes{job=\"kubelet\", metrics_path=\"/metrics/cadvisor\", node=~\"$node\", container!=\"\", image!=\"\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "H",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (label_replace(sum by (nodename) ((node_memory_MemTotal_bytes{job=\"node-exporter\"} - node_memory_MemAvailable_bytes{job=\"node-exporter\"}) * on (instance) group_left (nodename) node_uname_info{job=\"node-exporter\", nodename=~\"$node\"}), \"node\", \"$1\", \"nodename\", \"(.*)\"))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            { "id": "merge", "options": {} },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": { "Time": true },
+                "indexByName": {
+                  "node": 0,
+                  "Value #A": 1,
+                  "Value #B": 2,
+                  "Value #C": 3,
+                  "Value #D": 4,
+                  "Value #E": 5,
+                  "Value #F": 6,
+                  "Value #G": 7,
+                  "Value #H": 8
+                },
+                "renameByName": {}
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": { "custom": { "align": "auto", "filterable": false }, "unit": "short" },
+            "overrides": [
+              {
+                "matcher": { "id": "byName", "options": "Value #A" },
+                "properties": [{ "id": "displayName", "value": "Allocatable" }, { "id": "unit", "value": "bytes" }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #B" },
+                "properties": [{ "id": "displayName", "value": "Requested" }, { "id": "unit", "value": "bytes" }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #C" },
+                "properties": [
+                  { "id": "displayName", "value": "Req %" },
+                  { "id": "unit", "value": "percentunit" },
+                  { "id": "min", "value": 0 },
+                  { "id": "max", "value": 1 },
+                  { "id": "decimals", "value": 0 },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        { "color": "green", "value": null },
+                        { "color": "yellow", "value": 0.8 },
+                        { "color": "red", "value": 0.95 }
+                      ]
+                    }
+                  },
+                  { "id": "color", "value": { "mode": "thresholds" } },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": { "type": "gauge", "mode": "basic", "valueDisplayMode": "text" }
+                  }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #D" },
+                "properties": [{ "id": "displayName", "value": "Limits" }, { "id": "unit", "value": "bytes" }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #E" },
+                "properties": [
+                  { "id": "displayName", "value": "Lim %" },
+                  { "id": "unit", "value": "percentunit" },
+                  { "id": "min", "value": 0 },
+                  { "id": "max", "value": 1.5 },
+                  { "id": "decimals", "value": 0 },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        { "color": "green", "value": null },
+                        { "color": "yellow", "value": 0.8 },
+                        { "color": "red", "value": 1 }
+                      ]
+                    }
+                  },
+                  { "id": "color", "value": { "mode": "thresholds" } },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": { "type": "gauge", "mode": "basic", "valueDisplayMode": "text" }
+                  }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #F" },
+                "properties": [{ "id": "displayName", "value": "Used" }, { "id": "unit", "value": "bytes" }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #G" },
+                "properties": [{ "id": "displayName", "value": "Pods used" }, { "id": "unit", "value": "bytes" }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #H" },
+                "properties": [
+                  { "id": "displayName", "value": "Used %" },
+                  { "id": "unit", "value": "percentunit" },
+                  { "id": "min", "value": 0 },
+                  { "id": "max", "value": 1 },
+                  { "id": "decimals", "value": 0 },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        { "color": "green", "value": null },
+                        { "color": "yellow", "value": 0.8 },
+                        { "color": "red", "value": 0.95 }
+                      ]
+                    }
+                  },
+                  { "id": "color", "value": { "mode": "thresholds" } },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": { "type": "gauge", "mode": "basic", "valueDisplayMode": "text" }
+                  }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "node" },
+                "properties": [
+                  { "id": "displayName", "value": "Node" },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Pods on ${__data.fields.node}",
+                        "url": "/d/200ac8fdbfbb74b39aff88118e4d1c2c?var-node=${__data.fields.node}&${__url_time_range}"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "footer": { "show": false },
+            "sortBy": [{ "displayName": "Req %", "desc": true }]
+          }
+        },
+        {
+          "id": 11,
+          "type": "table",
+          "title": "Pods and containers per node",
+          "description": "Pending/Running Pods versus the kubelet's max-pods, and how many of their containers set no memory request or limit (those are invisible to the request and limit sums above).",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 8, "w": 24, "x": 0, "y": 24 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "count by (node) (kube_pod_info{job=\"kube-state-metrics\", node=~\"$node\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1))",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "B",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"pods\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "C",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(count by (node) (kube_pod_info{job=\"kube-state-metrics\", node=~\"$node\"} * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"pods\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "D",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "count by (node) (kube_pod_container_info{job=\"kube-state-metrics\"} * on (namespace, pod) group_left (node) max by (namespace, pod, node) (kube_pod_info{job=\"kube-state-metrics\", node=~\"$node\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1))",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "E",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "count by (node) ((kube_pod_container_info{job=\"kube-state-metrics\"} unless on (namespace, pod, container) kube_pod_container_resource_requests{job=\"kube-state-metrics\", resource=\"memory\"}) * on (namespace, pod) group_left (node) max by (namespace, pod, node) (kube_pod_info{job=\"kube-state-metrics\", node=~\"$node\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"pods\"}))",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "F",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "count by (node) ((kube_pod_container_info{job=\"kube-state-metrics\"} unless on (namespace, pod, container) kube_pod_container_resource_limits{job=\"kube-state-metrics\", resource=\"memory\"}) * on (namespace, pod) group_left (node) max by (namespace, pod, node) (kube_pod_info{job=\"kube-state-metrics\", node=~\"$node\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"pods\"}))",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "G",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "count by (node) ((kube_pod_container_info{job=\"kube-state-metrics\"} unless on (namespace, pod, container) kube_pod_container_resource_requests{job=\"kube-state-metrics\", resource=\"cpu\"}) * on (namespace, pod) group_left (node) max by (namespace, pod, node) (kube_pod_info{job=\"kube-state-metrics\", node=~\"$node\"}) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"pods\"}))",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            { "id": "merge", "options": {} },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": { "Time": true },
+                "indexByName": {
+                  "node": 0,
+                  "Value #A": 1,
+                  "Value #B": 2,
+                  "Value #C": 3,
+                  "Value #D": 4,
+                  "Value #E": 5,
+                  "Value #F": 6,
+                  "Value #G": 7
+                },
+                "renameByName": {}
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": { "custom": { "align": "auto", "filterable": false }, "unit": "short" },
+            "overrides": [
+              {
+                "matcher": { "id": "byName", "options": "Value #A" },
+                "properties": [{ "id": "displayName", "value": "Pods" }, { "id": "unit", "value": "none" }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #B" },
+                "properties": [{ "id": "displayName", "value": "Pod capacity" }, { "id": "unit", "value": "none" }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #C" },
+                "properties": [
+                  { "id": "displayName", "value": "Pods %" },
+                  { "id": "unit", "value": "percentunit" },
+                  { "id": "min", "value": 0 },
+                  { "id": "max", "value": 1 },
+                  { "id": "decimals", "value": 0 },
+                  {
+                    "id": "thresholds",
+                    "value": {
+                      "mode": "absolute",
+                      "steps": [
+                        { "color": "green", "value": null },
+                        { "color": "yellow", "value": 0.8 },
+                        { "color": "red", "value": 0.95 }
+                      ]
+                    }
+                  },
+                  { "id": "color", "value": { "mode": "thresholds" } },
+                  {
+                    "id": "custom.cellOptions",
+                    "value": { "type": "gauge", "mode": "basic", "valueDisplayMode": "text" }
+                  }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #D" },
+                "properties": [{ "id": "displayName", "value": "Containers" }, { "id": "unit", "value": "none" }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #E" },
+                "properties": [{ "id": "displayName", "value": "No memory request" }, { "id": "unit", "value": "none" }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #F" },
+                "properties": [{ "id": "displayName", "value": "No memory limit" }, { "id": "unit", "value": "none" }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #G" },
+                "properties": [{ "id": "displayName", "value": "No CPU request" }, { "id": "unit", "value": "none" }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "node" },
+                "properties": [
+                  { "id": "displayName", "value": "Node" },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Pods on ${__data.fields.node}",
+                        "url": "/d/200ac8fdbfbb74b39aff88118e4d1c2c?var-node=${__data.fields.node}&${__url_time_range}"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "footer": { "show": false },
+            "sortBy": [{ "displayName": "Pods", "desc": true }]
+          }
+        },
+        {
+          "id": 12,
+          "type": "row",
+          "title": "Requests by namespace",
+          "collapsed": false,
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 32 },
+          "panels": []
+        },
+        {
+          "id": 13,
+          "type": "barchart",
+          "title": "CPU requests by namespace",
+          "description": "Each namespace's requests as a share of the node's allocatable, stacked, so a full bar means the node is fully reserved.",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 10, "w": 12, "x": 0, "y": 33 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node, namespace) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) / on (node) group_left () max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "groupingToMatrix",
+              "options": { "columnField": "namespace", "rowField": "node", "valueField": "Value", "emptyValue": "zero" }
+            },
+            { "id": "organize", "options": { "renameByName": { "node\\namespace": "node" } } }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "decimals": 1,
+              "color": { "mode": "palette-classic" },
+              "custom": {
+                "fillOpacity": 85,
+                "lineWidth": 0,
+                "gradientMode": "none",
+                "axisPlacement": "auto",
+                "axisSoftMax": 1
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "stacking": "normal",
+            "groupWidth": 0.7,
+            "barWidth": 0.9,
+            "showValue": "never",
+            "xField": "node",
+            "xTickLabelRotation": 0,
+            "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+            "tooltip": { "mode": "multi", "sort": "desc" }
+          }
+        },
+        {
+          "id": 14,
+          "type": "barchart",
+          "title": "Memory requests by namespace",
+          "description": "Each namespace's requests as a share of the node's allocatable, stacked, so a full bar means the node is fully reserved.",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 10, "w": 12, "x": 12, "y": 33 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node, namespace) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) / on (node) group_left () max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "groupingToMatrix",
+              "options": { "columnField": "namespace", "rowField": "node", "valueField": "Value", "emptyValue": "zero" }
+            },
+            { "id": "organize", "options": { "renameByName": { "node\\namespace": "node" } } }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "decimals": 1,
+              "color": { "mode": "palette-classic" },
+              "custom": {
+                "fillOpacity": 85,
+                "lineWidth": 0,
+                "gradientMode": "none",
+                "axisPlacement": "auto",
+                "axisSoftMax": 1
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "orientation": "horizontal",
+            "stacking": "normal",
+            "groupWidth": 0.7,
+            "barWidth": 0.9,
+            "showValue": "never",
+            "xField": "node",
+            "xTickLabelRotation": 0,
+            "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+            "tooltip": { "mode": "multi", "sort": "desc" }
+          }
+        },
+        {
+          "id": 15,
+          "type": "row",
+          "title": "Trends",
+          "collapsed": false,
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 43 },
+          "panels": []
+        },
+        {
+          "id": 16,
+          "type": "timeseries",
+          "title": "CPU requests % of allocatable",
+          "description": "",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 44 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"})",
+              "legendFormat": "{{node}}",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "color": { "mode": "palette-classic" },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 1,
+                "fillOpacity": 0,
+                "showPoints": "never",
+                "spanNulls": false,
+                "thresholdsStyle": { "mode": "dashed" }
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [{ "color": "transparent", "value": null }, { "color": "red", "value": 1 }]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["lastNotNull", "max"] },
+            "tooltip": { "mode": "multi", "sort": "desc" }
+          }
+        },
+        {
+          "id": 17,
+          "type": "timeseries",
+          "title": "Memory requests % of allocatable",
+          "description": "",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 44 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"})",
+              "legendFormat": "{{node}}",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "color": { "mode": "palette-classic" },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 1,
+                "fillOpacity": 0,
+                "showPoints": "never",
+                "spanNulls": false,
+                "thresholdsStyle": { "mode": "dashed" }
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [{ "color": "transparent", "value": null }, { "color": "red", "value": 1 }]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["lastNotNull", "max"] },
+            "tooltip": { "mode": "multi", "sort": "desc" }
+          }
+        },
+        {
+          "id": 18,
+          "type": "timeseries",
+          "title": "Memory limits % of allocatable",
+          "description": "Above the red line the node is overcommitted on memory limits.",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 52 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"})",
+              "legendFormat": "{{node}}",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "color": { "mode": "palette-classic" },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 1,
+                "fillOpacity": 0,
+                "showPoints": "never",
+                "spanNulls": false,
+                "thresholdsStyle": { "mode": "dashed" }
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [{ "color": "transparent", "value": null }, { "color": "red", "value": 1 }]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["lastNotNull", "max"] },
+            "tooltip": { "mode": "multi", "sort": "desc" }
+          }
+        },
+        {
+          "id": 19,
+          "type": "timeseries",
+          "title": "Memory used % of allocatable",
+          "description": "Node-level MemTotal - MemAvailable.",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 52 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "(sum by (node) (label_replace(sum by (nodename) ((node_memory_MemTotal_bytes{job=\"node-exporter\"} - node_memory_MemAvailable_bytes{job=\"node-exporter\"}) * on (instance) group_left (nodename) node_uname_info{job=\"node-exporter\", nodename=~\"$node\"}), \"node\", \"$1\", \"nodename\", \"(.*)\"))) / on (node) max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"})",
+              "legendFormat": "{{node}}",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "color": { "mode": "palette-classic" },
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 1,
+                "fillOpacity": 0,
+                "showPoints": "never",
+                "spanNulls": false,
+                "thresholdsStyle": { "mode": "dashed" }
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [{ "color": "transparent", "value": null }, { "color": "red", "value": 1 }]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["lastNotNull", "max"] },
+            "tooltip": { "mode": "multi", "sort": "desc" }
+          }
+        },
+        {
+          "id": 20,
+          "type": "row",
+          "title": "Pods",
+          "collapsed": false,
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 60 },
+          "panels": []
+        },
+        {
+          "id": 21,
+          "type": "table",
+          "title": "Pods by reservation",
+          "description": "Pending/Running Pods on the selected nodes. Requests and limits are per Pod (max of the app container sum and the largest init container). Empty means unset; sort by Memory used to find Pods using memory they never requested.",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 14, "w": 24, "x": 0, "y": 61 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "B",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "C",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node, namespace, pod) (rate(container_cpu_usage_seconds_total{job=\"kubelet\", metrics_path=\"/metrics/cadvisor\", node=~\"$node\", container!=\"\", image!=\"\"}[5m]))",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "D",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "E",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            },
+            {
+              "refId": "F",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node, namespace, pod) (container_memory_working_set_bytes{job=\"kubelet\", metrics_path=\"/metrics/cadvisor\", node=~\"$node\", container!=\"\", image!=\"\"})",
+              "legendFormat": "{{node}}",
+              "instant": true,
+              "range": false,
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            { "id": "merge", "options": {} },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": { "Time": true },
+                "indexByName": {
+                  "node": 0,
+                  "namespace": 1,
+                  "pod": 2,
+                  "Value #A": 3,
+                  "Value #B": 4,
+                  "Value #C": 5,
+                  "Value #D": 6,
+                  "Value #E": 7,
+                  "Value #F": 8
+                },
+                "renameByName": {}
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": { "custom": { "align": "auto", "filterable": true }, "unit": "short" },
+            "overrides": [
+              {
+                "matcher": { "id": "byName", "options": "Value #A" },
+                "properties": [
+                  { "id": "displayName", "value": "CPU requests" },
+                  { "id": "unit", "value": "cores" },
+                  { "id": "decimals", "value": 3 }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #B" },
+                "properties": [
+                  { "id": "displayName", "value": "CPU limits" },
+                  { "id": "unit", "value": "cores" },
+                  { "id": "decimals", "value": 3 }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #C" },
+                "properties": [
+                  { "id": "displayName", "value": "CPU used" },
+                  { "id": "unit", "value": "cores" },
+                  { "id": "decimals", "value": 3 }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #D" },
+                "properties": [{ "id": "displayName", "value": "Memory requests" }, { "id": "unit", "value": "bytes" }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #E" },
+                "properties": [{ "id": "displayName", "value": "Memory limits" }, { "id": "unit", "value": "bytes" }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Value #F" },
+                "properties": [{ "id": "displayName", "value": "Memory used" }, { "id": "unit", "value": "bytes" }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "node" },
+                "properties": [
+                  { "id": "displayName", "value": "Node" },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Pods on ${__data.fields.node}",
+                        "url": "/d/200ac8fdbfbb74b39aff88118e4d1c2c?var-node=${__data.fields.node}&${__url_time_range}"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "namespace" },
+                "properties": [
+                  { "id": "displayName", "value": "Namespace" },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Namespace ${__data.fields.namespace}",
+                        "url": "/d/85a562078cdf77779eaa1add43ccec1e?var-namespace=${__data.fields.namespace}&${__url_time_range}"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "pod" },
+                "properties": [
+                  { "id": "displayName", "value": "Pod" },
+                  {
+                    "id": "links",
+                    "value": [
+                      {
+                        "title": "Pod ${__data.fields.pod}",
+                        "url": "/d/6581e46e4e5c7ba40a07646395ef7b23?var-namespace=${__data.fields.namespace}&var-pod=${__data.fields.pod}&${__url_time_range}"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true,
+            "cellHeight": "sm",
+            "footer": { "show": false },
+            "sortBy": [{ "displayName": "Memory requests", "desc": true }]
+          }
+        },
+        {
+          "id": 22,
+          "type": "row",
+          "title": "Node $node",
+          "collapsed": false,
+          "gridPos": { "h": 1, "w": 24, "x": 0, "y": 75 },
+          "panels": [],
+          "repeat": "node",
+          "repeatDirection": "h"
+        },
+        {
+          "id": 23,
+          "type": "timeseries",
+          "title": "CPU on $node",
+          "description": "",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 76 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"})",
+              "legendFormat": "Allocatable",
+              "range": true,
+              "instant": false
+            },
+            {
+              "refId": "B",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}))",
+              "legendFormat": "Requests",
+              "range": true,
+              "instant": false
+            },
+            {
+              "refId": "C",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"cpu\"}))",
+              "legendFormat": "Limits",
+              "range": true,
+              "instant": false
+            },
+            {
+              "refId": "D",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (label_replace(sum by (nodename) ((sum by (instance) (rate(node_cpu_seconds_total{job=\"node-exporter\", mode!~\"idle|iowait|steal\"}[$__rate_interval]))) * on (instance) group_left (nodename) node_uname_info{job=\"node-exporter\", nodename=~\"$node\"}), \"node\", \"$1\", \"nodename\", \"(.*)\"))",
+              "legendFormat": "Used (node)",
+              "range": true,
+              "instant": false
+            },
+            {
+              "refId": "E",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (rate(container_cpu_usage_seconds_total{job=\"kubelet\", metrics_path=\"/metrics/cadvisor\", node=~\"$node\", container!=\"\", image!=\"\"}[$__rate_interval]))",
+              "legendFormat": "Used (Pods)",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "cores",
+              "min": 0,
+              "color": { "mode": "palette-classic" },
+              "custom": { "drawStyle": "line", "lineWidth": 1, "fillOpacity": 0, "showPoints": "never", "spanNulls": false }
+            },
+            "overrides": [
+              {
+                "matcher": { "id": "byName", "options": "Allocatable" },
+                "properties": [
+                  { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } },
+                  { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } },
+                  { "id": "custom.lineWidth", "value": 2 }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Limits" },
+                "properties": [
+                  { "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } },
+                  { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } },
+                  { "id": "custom.lineWidth", "value": 2 }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Requests" },
+                "properties": [
+                  { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } },
+                  { "id": "custom.fillOpacity", "value": 15 }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Used (node)" },
+                "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Used (Pods)" },
+                "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "purple" } }]
+              }
+            ]
+          },
+          "options": {
+            "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["lastNotNull", "max"] },
+            "tooltip": { "mode": "multi", "sort": "desc" }
+          }
+        },
+        {
+          "id": 24,
+          "type": "timeseries",
+          "title": "Memory on $node",
+          "description": "",
+          "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 76 },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"})",
+              "legendFormat": "Allocatable",
+              "range": true,
+              "instant": false
+            },
+            {
+              "refId": "B",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_requests{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}))",
+              "legendFormat": "Requests",
+              "range": true,
+              "instant": false
+            },
+            {
+              "refId": "C",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (max by (node, namespace, pod) (label_replace(sum by (node, namespace, pod) (kube_pod_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"containers\", \"\", \"\") or label_replace(max by (node, namespace, pod) (kube_pod_init_container_resource_limits{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}), \"src\", \"init\", \"\", \"\")) * on (namespace, pod) group_left () max by (namespace, pod) (kube_pod_status_phase{job=\"kube-state-metrics\", phase=~\"Pending|Running\"} == 1)) or on (node) (0 * max by (node) (kube_node_status_allocatable{job=\"kube-state-metrics\", node=~\"$node\", resource=\"memory\"}))",
+              "legendFormat": "Limits",
+              "range": true,
+              "instant": false
+            },
+            {
+              "refId": "D",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (label_replace(sum by (nodename) ((node_memory_MemTotal_bytes{job=\"node-exporter\"} - node_memory_MemAvailable_bytes{job=\"node-exporter\"}) * on (instance) group_left (nodename) node_uname_info{job=\"node-exporter\", nodename=~\"$node\"}), \"node\", \"$1\", \"nodename\", \"(.*)\"))",
+              "legendFormat": "Used (node)",
+              "range": true,
+              "instant": false
+            },
+            {
+              "refId": "E",
+              "datasource": { "type": "prometheus", "uid": "victoriametrics" },
+              "expr": "sum by (node) (container_memory_working_set_bytes{job=\"kubelet\", metrics_path=\"/metrics/cadvisor\", node=~\"$node\", container!=\"\", image!=\"\"})",
+              "legendFormat": "Used (Pods)",
+              "range": true,
+              "instant": false
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes",
+              "min": 0,
+              "color": { "mode": "palette-classic" },
+              "custom": { "drawStyle": "line", "lineWidth": 1, "fillOpacity": 0, "showPoints": "never", "spanNulls": false }
+            },
+            "overrides": [
+              {
+                "matcher": { "id": "byName", "options": "Allocatable" },
+                "properties": [
+                  { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } },
+                  { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } },
+                  { "id": "custom.lineWidth", "value": 2 }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Limits" },
+                "properties": [
+                  { "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } },
+                  { "id": "custom.lineStyle", "value": { "fill": "dash", "dash": [10, 10] } },
+                  { "id": "custom.lineWidth", "value": 2 }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Requests" },
+                "properties": [
+                  { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } },
+                  { "id": "custom.fillOpacity", "value": 15 }
+                ]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Used (node)" },
+                "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } }]
+              },
+              {
+                "matcher": { "id": "byName", "options": "Used (Pods)" },
+                "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "purple" } }]
+              }
+            ]
+          },
+          "options": {
+            "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["lastNotNull", "max"] },
+            "tooltip": { "mode": "multi", "sort": "desc" }
+          }
+        }
+      ]
+    }
