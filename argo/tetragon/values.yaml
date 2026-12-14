@@ -44,5 +44,8 @@ plexBinaries:
 longhornEngineProbePaths:
   - /data/longhorn
 
+csiProbePaths:
+  - /home/csi/app/bin/liveness-probe
+
 longhornEngineProbeBinaries:
   - /usr/bin/bash

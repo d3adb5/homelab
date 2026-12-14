@@ -1,4 +1,5 @@
 {{- $exempt := concat .Values.s6PathPrefixes .Values.plexCodecPrefixes -}}
+{{- $exemptPaths := concat .Values.longhornEngineProbePaths .Values.csiProbePaths -}}
 apiVersion: cilium.io/v1alpha1
 kind: TracingPolicy
 metadata:
@@ -27,7 +28,7 @@ spec:
             - index: 0
               operator: NotEqual
               values:
-                {{- toYaml .Values.longhornEngineProbePaths | nindent 16 }}
+                {{- toYaml $exemptPaths | nindent 16 }}
           matchActions:
             - action: Post
         - matchNamespaces:
