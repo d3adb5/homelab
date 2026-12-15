@@ -10,7 +10,7 @@ spec:
   source:
     repoURL: oci.trueforge.org/truecharts
     chart: syncthing
-    targetRevision: 25.0.0
+    targetRevision: 25.3.0
 
     helm:
       valuesObject:
