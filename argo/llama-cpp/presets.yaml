@@ -25,15 +25,121 @@ data:
     no-mmproj = true
     load-mode = none
     ctx-checkpoints = 8
-    load-on-startup = true
+
+    [mellum2-12b-a2.5b]
+    hf-repo = mradermacher/Mellum2-12B-A2.5B-Base-GGUF:Q5_K_M
+    c = 65536
+    np = 1
+    b = 8192
+    ub = 1024
+    n-predict = 256
+    spm-infill = true
+
+    [mellum-4b]
+    hf-repo = JetBrains/Mellum-4b-dpo-all-gguf:Q8_0
+    c = 8192
+    np = 1
+    b = 4096
+    ub = 1024
+    n-predict = 256
+    cache-reuse = 256
+    spm-infill = true
 
     [qwen2.5-coder-1.5b]
     hf-repo = ggml-org/Qwen2.5-Coder-1.5B-Q8_0-GGUF
     c = 32768
     np = 1
+    b = 8192
     ub = 1024
-    b = 1024
+    n-predict = 256
     cache-reuse = 256
+
+    [qwen2.5-coder-1.5b-f16]
+    hf-repo = mradermacher/Qwen2.5-Coder-1.5B-GGUF:F16
+    c = 32768
+    np = 1
+    b = 8192
+    ub = 1024
+    n-predict = 256
+    cache-reuse = 256
+
+    [qwen2.5-coder-3b]
+    hf-repo = ggml-org/Qwen2.5-Coder-3B-Q8_0-GGUF
+    c = 32768
+    np = 1
+    b = 8192
+    ub = 1024
+    n-predict = 256
+    cache-reuse = 256
+
+    [qwen2.5-coder-3b-f16]
+    hf-repo = mradermacher/Qwen2.5-Coder-3B-GGUF:F16
+    c = 32768
+    np = 1
+    b = 8192
+    ub = 1024
+    n-predict = 256
+    cache-reuse = 256
+
+    [qwen2.5-coder-7b]
+    hf-repo = ggml-org/Qwen2.5-Coder-7B-Q8_0-GGUF
+    c = 32768
+    np = 1
+    b = 8192
+    ub = 1024
+    n-predict = 256
+    cache-reuse = 256
+    load-on-startup = true
+
+    [qwen2.5-coder-7b-q4]
+    hf-repo = mradermacher/Qwen2.5-Coder-7B-GGUF:Q4_K_M
+    c = 32768
+    np = 1
+    b = 8192
+    ub = 1024
+    n-predict = 256
+    cache-reuse = 256
+
+    [qwen2.5-coder-14b-q4]
+    hf-repo = mradermacher/Qwen2.5-Coder-14B-GGUF:Q4_K_M
+    c = 24576
+    np = 1
+    b = 8192
+    ub = 1024
+    n-predict = 256
+    cache-reuse = 256
+    fit-target = 384
+
+    [qwen2.5-coder-14b-q5]
+    hf-repo = mradermacher/Qwen2.5-Coder-14B-GGUF:Q5_K_M
+    c = 12288
+    np = 1
+    b = 4096
+    ub = 1024
+    n-predict = 256
+    cache-reuse = 256
+    fit-target = 384
+
+    [seed-coder-8b]
+    hf-repo = mradermacher/Seed-Coder-8B-Base-GGUF:Q8_0
+    c = 32768
+    np = 1
+    b = 8192
+    ub = 1024
+    n-predict = 256
+    cache-reuse = 256
+    spm-infill = true
+    override-kv = tokenizer.ggml.fim_pre_token_id=int:124,tokenizer.ggml.fim_suf_token_id=int:125,tokenizer.ggml.fim_mid_token_id=int:126
+
+    [qwen3-coder-30b-a3b]
+    hf-repo = unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:UD-Q3_K_XL
+    c = 32768
+    np = 1
+    b = 8192
+    ub = 1024
+    n-predict = 1024
+    cache-reuse = 256
+    load-mode = none
 
     [qwen3-asr-1.7b]
     hf-repo = ggml-org/Qwen3-ASR-1.7B-GGUF:Q8_0
