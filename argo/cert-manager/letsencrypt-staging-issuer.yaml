@@ -20,3 +20,4 @@ spec:
         selector:
           dnsNames:
             - sync.d3adb5.ca
+            - llm.d3adb5.ca
