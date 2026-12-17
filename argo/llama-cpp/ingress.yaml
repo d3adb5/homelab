@@ -11,6 +11,20 @@ spec:
     - host: llm.d3adb5.ca
       http:
         paths:
+          - path: /images
+            pathType: Prefix
+            backend:
+              service:
+                name: llama-cpp
+                port:
+                  name: images
+          - path: /v1/images
+            pathType: Prefix
+            backend:
+              service:
+                name: llama-cpp
+                port:
+                  name: images
           - path: /
             pathType: Prefix
             backend:

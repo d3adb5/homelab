@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image edit</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f4f5f3, #161816);
+  --panel: light-dark(#ffffff, #1f2220);
+  --line: light-dark(#d3d7d1, #383d39);
+  --text: light-dark(#1b1f1c, #e7eae6);
+  --muted: light-dark(#5c655e, #9aa39c);
+  --accent: light-dark(#1d6b4f, #6cc9a1);
+  --on-accent: light-dark(#ffffff, #10241b);
+  --error: light-dark(#a32a1c, #ff9c8c);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100dvh; display: grid; grid-template-columns: 340px 1fr; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+form { display: flex; flex-direction: column; gap: 16px; padding: 24px; background: var(--panel); border-right: 1px solid var(--line); }
+h1 { margin: 0; font-size: 18px; }
+label, legend { display: block; margin-bottom: 6px; font-weight: 600; font-size: 13px; padding: 0; }
+textarea, input[type=text], select { width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: inherit; font: inherit; }
+textarea { min-height: 110px; resize: vertical; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button, .file { display: inline-block; padding: 9px 14px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; text-align: center; text-decoration: none; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button:disabled { opacity: .5; cursor: default; }
+.file { display: block; margin: 0; border-style: dashed; padding: 18px 12px; font-size: 15px; }
+.file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.muted { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+.gpu { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); }
+.gpu p { margin: 0 0 10px; }
+main { display: flex; flex-direction: column; gap: 14px; padding: 24px; min-width: 0; }
+.stage { flex: 1; display: grid; place-items: center; min-height: 320px; }
+.compare { position: relative; display: inline-block; line-height: 0; max-width: 100%; }
+.compare img { max-width: 100%; max-height: calc(100dvh - 170px); }
+.compare #after { position: absolute; inset: 0; width: 100%; height: 100%; clip-path: inset(0 0 0 var(--cut, 50%)); }
+.compare::after { content: ""; position: absolute; top: 0; bottom: 0; left: var(--cut, 50%); width: 2px; background: #fff; box-shadow: 0 0 0 1px #0006; pointer-events: none; }
+.compare.single::after { display: none; }
+.compare input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; }
+.compare input:focus-visible + .ring { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ring { position: absolute; inset: 0; pointer-events: none; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 42px; }
+.bar [role=status] { margin-right: auto; font-variant-numeric: tabular-nums; }
+.error { color: var(--error); }
+.dragging main { outline: 2px dashed var(--accent); outline-offset: -12px; }
+@media (max-width: 800px) {
+  body { grid-template-columns: 1fr; }
+  form { border-right: 0; border-bottom: 1px solid var(--line); padding: 16px; }
+  main { padding: 16px; }
+}
+</style>
+</head>
+<body>
+<form id="form">
+  <h1>Image edit</h1>
+  <div>
+    <label class="file"><span id="filename">Choose, drop or paste an image</span><input type="file" id="file" accept="image/*"></label>
+    <p class="muted" id="size"></p>
+  </div>
+  <div>
+    <label for="prompt">What should change?</label>
+    <textarea id="prompt" required placeholder="Add a red umbrella. Keep everything else unchanged."></textarea>
+  </div>
+  <div>
+    <label for="model">Model</label>
+    <select id="model">
+      <option value="qwen-image-2.1">Qwen Image 2.1: objects and poses</option>
+      <option value="flux-3-klein">FLUX.3 Klein: art styles, slower</option>
+    </select>
+  </div>
+  <div>
+    <label for="seed">Seed</label>
+    <input type="text" id="seed" inputmode="numeric" pattern="[0-9]{1,9}" placeholder="Random">
+  </div>
+  <button class="primary" id="submit" disabled>Edit image</button>
+  <div class="gpu">
+    <p class="muted" id="gpu">Checking llama.cpp</p>
+    <button type="button" id="release" hidden>Resume llama.cpp now</button>
+  </div>
+</form>
+<main>
+  <div class="stage">
+    <p class="muted" id="empty">The result keeps the exact width and height of your image.</p>
+    <div class="compare single" id="compare" hidden>
+      <img id="before" alt="Original image">
+      <img id="after" alt="Edited image" hidden>
+      <input type="range" id="slider" min="0" max="100" value="50" aria-label="Compare original and edited image" hidden>
+      <span class="ring"></span>
+    </div>
+  </div>
+  <div class="bar">
+    <span role="status" id="status"></span>
+    <button type="button" id="cancel" hidden>Cancel</button>
+    <button type="button" id="reuse" hidden>Edit this result</button>
+    <a class="file" id="download" style="border-style:solid;padding:9px 14px" hidden>Download</a>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const stages = { waiting: "Waiting", preparing: "Loading model", conditioning: "Reading prompt", vae_encode: "Reading image", sampling: "Drawing", vae_decode: "Finishing", encoding: "Finishing" };
+let source = null, name = "image", job = null, result = null;
+
+const say = (text, error) => { $("status").textContent = text; $("status").className = error ? "error" : ""; };
+const show = (img, blob) => { if (img.src) URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(blob); };
+
+function clearResult() {
+  result = null;
+  for (const id of ["after", "slider", "reuse", "download"]) $(id).hidden = true;
+  $("compare").classList.add("single");
+}
+
+async function load(file) {
+  if (!file || job) return;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0);
+    source = await new Promise(done => canvas.toBlob(done, "image/png"));
+    if (source.size > 30e6) source = await new Promise(done => canvas.toBlob(done, "image/jpeg", 0.95));
+    name = (file.name || "image").replace(/\.[^.]+$/, "");
+    $("filename").textContent = file.name || "Pasted image";
+    $("size").textContent = `${bitmap.width} × ${bitmap.height}`;
+    clearResult();
+    show($("before"), source);
+    $("compare").hidden = false;
+    $("empty").hidden = true;
+    $("submit").disabled = false;
+    say("");
+  } catch {
+    say("This browser can't read that file as an image.", true);
+  }
+}
+
+async function request(path, options) {
+  const response = await fetch(path, options);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.error?.message || `The server answered ${response.status}`);
+  }
+  return response;
+}
+
+function describe(state) {
+  if (state.status === "queued") return "Waiting for earlier edits";
+  const { stage, completed, total, unit } = state.progress;
+  const text = stages[stage] || (stage ? stage[0].toUpperCase() + stage.slice(1).replaceAll("_", " ") : "Starting");
+  const steps = unit === "steps" && total ? ` ${completed}/${total}` : "";
+  return `${text}${steps}, ${Math.round(state.seconds || 0)} s`;
+}
+
+$("form").addEventListener("submit", async event => {
+  event.preventDefault();
+  if (!source || job) return;
+  const body = new FormData();
+  body.append("image", source, "image.png");
+  for (const id of ["prompt", "model", "seed"]) body.append(id, $(id).value);
+  $("submit").disabled = true;
+  clearResult();
+  say("Uploading");
+  try {
+    let state = await (await request("api/edits", { method: "POST", body })).json();
+    job = state.id;
+    $("cancel").hidden = false;
+    while (!["completed", "failed", "cancelled"].includes(state.status)) {
+      say(describe(state));
+      await new Promise(done => setTimeout(done, 700));
+      state = await (await request(`api/edits/${job}`)).json();
+    }
+    if (state.status === "failed") throw new Error(state.error);
+    if (state.status === "cancelled") {
+      say(state.error ? "The edit timed out" : "Cancelled");
+    } else {
+      result = await (await request(`api/edits/${job}/result`)).blob();
+      show($("after"), result);
+      $("download").href = $("after").src;
+      $("download").download = `${name}-edited.png`;
+      for (const id of ["after", "slider", "reuse", "download"]) $(id).hidden = false;
+      $("compare").classList.remove("single");
+      say(`Done in ${Math.round(state.seconds)} s, seed ${state.seed}`);
+    }
+  } catch (error) {
+    say(`Edit failed: ${error.message}`, true);
+  }
+  job = null;
+  $("cancel").hidden = true;
+  $("submit").disabled = false;
+  refresh();
+});
+
+$("file").addEventListener("change", () => load($("file").files[0]));
+$("slider").addEventListener("input", () => $("compare").style.setProperty("--cut", `${$("slider").value}%`));
+$("reuse").addEventListener("click", () => load(new File([result], `${name}-edited.png`, { type: "image/png" })));
+$("cancel").addEventListener("click", () => job && request(`api/edits/${job}/cancel`, { method: "POST" }).catch(error => say(error.message, true)));
+$("release").addEventListener("click", () => request("api/release", { method: "POST" }).then(() => setTimeout(refresh, 1500)).catch(error => say(error.message, true)));
+addEventListener("paste", event => { const file = [...event.clipboardData.files][0]; if (file) load(file); });
+addEventListener("dragover", event => { event.preventDefault(); document.body.classList.add("dragging"); });
+addEventListener("dragleave", event => { if (!event.relatedTarget) document.body.classList.remove("dragging"); });
+addEventListener("drop", event => { event.preventDefault(); document.body.classList.remove("dragging"); load(event.dataTransfer.files[0]); });
+
+async function refresh() {
+  try {
+    const state = await (await request("api/status")).json();
+    const paused = state.paused.length > 0;
+    $("gpu").textContent = paused
+      ? `Paused in llama.cpp: ${state.paused.join(", ")}.` + (state.resumes_in && !job ? ` Resumes in ${Math.ceil(state.resumes_in / 60)} min.` : "")
+      : "An edit pauses llama.cpp, then resumes it 5 minutes after the last one.";
+    $("release").hidden = !paused || Boolean(job);
+  } catch {
+    $("gpu").textContent = "The edit service isn't responding.";
+  }
+}
+refresh();
+setInterval(refresh, 10000);
+</script>
+</body>
+</html>

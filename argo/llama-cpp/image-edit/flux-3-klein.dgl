@@ -1,0 +1,39 @@
+# version: 0.0.0
+fn sqrt_step(estimate, index, value) {
+    return (estimate + value / estimate) / 2
+}
+
+fn positive_sqrt(value) {
+    return fold(tensor::to_list(tensor::arange(0, 32)), value + 1.0, process = sqrt_step, value = value)
+}
+
+fn work_size(shape, area, factor) {
+    width = positive_sqrt(area * shape[0] / shape[1])
+    rounded = [math::round(width / factor) * factor, math::round(width * shape[1] / shape[0] / factor) * factor]
+    return tensor::maximum(tensor::vector(rounded, dtype = "i64"), tensor::full([2], factor, dtype = "i64"))
+}
+
+fn main(source, prompt) {
+    original = image::to_f32(image::decode(source), channels = 3)
+    shape = tensor::shape(original)
+    area = math::min(0 - math::min(0 - shape[0] * shape[1], 0 - @MIN_PIXELS@), @MAX_PIXELS@)
+    size = work_size(shape, area, 16)
+    reference = tensor::interpolate(original, size = size, mode = "bicubic", antialias = true)
+
+    model = load_dit("/models/images/diffusion_models/flux-3-image-klein-Q8_0.gguf", family = "flux3_klein")
+    text = load_text_encoder("/models/images/text_encoders/Qwen3VL-4B-Instruct-Q8_0.gguf", family = "flux3_klein")
+    vae = load_vae("/models/images/vae/flux2-vae.safetensors", family = "flux3_klein")
+
+    dims = tensor::shape(reference)
+    base = tensor::zeros(latent_shape(vae, width = dims[0], height = dims[1]))
+    latents = vae_to_dit_latents(vae, vae_encode(vae, reference, rng = make_rng("cuda", seed = @SEED@)))
+    condition = encode_prompt(text, prompt, width = dims[0], height = dims[1])
+    predict = predictor(model, condition, ref_latents = [latents], ref_index_mode = "increase")
+    sigmas = make_sigmas(predict, latent = base, steps = 16, scheduler = "discrete")
+    rng = make_rng("cuda", seed = @SEED@)
+    start = add_noise(predict, base, tensor::randn_like(base, rng = rng), sigma = sigmas[0])
+    latent = sample(start, sigmas, predict = predict, method = "euler", rng = rng)
+    edited = image::to_f32(vae_decode(vae, dit_to_vae_latents(vae, latent)), channels = 3)
+    result = tensor::interpolate(edited, size = [shape[0], shape[1]], mode = "bicubic", antialias = true)
+    return image::encode(image::to_u8(result), format = "@FORMAT@", quality = 95)
+}

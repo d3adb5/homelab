@@ -18,6 +18,12 @@ spec:
     spec:
       runtimeClassName: nvidia
       priorityClassName: gpu-workload
+      resources:
+        requests:
+          cpu: "2"
+          memory: 10Gi
+        limits:
+          memory: 10Gi
       nodeSelector:
         feature.node.kubernetes.io/gpu.present: "true"
       securityContext:
@@ -44,6 +50,23 @@ spec:
           volumeMounts:
             - name: archive
               mountPath: /archive
+        - name: image-models
+          image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13043@sha256:6bbf1bd33f7f5e12bbeb6d6f08c1df30367bb03727521bc222e286ee083eb5e3
+          command:
+            - sh
+            - /etc/image-edit/fetch-models.sh
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: cache
+              mountPath: /models
+            - name: image-edit
+              mountPath: /etc/image-edit
+              readOnly: true
       containers:
         - name: llama-server
           image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13043@sha256:6bbf1bd33f7f5e12bbeb6d6f08c1df30367bb03727521bc222e286ee083eb5e3
@@ -89,7 +112,7 @@ spec:
           resources:
             requests:
               cpu: "2"
-              memory: 10Gi
+              memory: 9Gi
             limits:
               memory: 10Gi
               nvidia.com/gpu: 1
@@ -109,6 +132,93 @@ spec:
               readOnly: true
             - name: tmp
               mountPath: /tmp
+        - name: sd-server
+          image: ghcr.io/leejet/stable-diffusion.cpp:master-cuda@sha256:dbf0e84d97a3ea28cc555851da05a4521697dd169327d3ab0e186c188c4d65db
+          command:
+            - /sd-server
+          args:
+            - --listen-ip
+            - 127.0.0.1
+            - --listen-port
+            - "1234"
+            - --model-dir
+            - /models/images
+            - --max-vram
+            - "10"
+            - --max-ram
+            - "1"
+            - --params-backend
+            - disk
+            - --disable-prefetch
+            - --disable-image-metadata
+          workingDir: /tmp
+          env:
+            - name: HOME
+              value: /tmp
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: all
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: compute,utility
+          resources:
+            requests:
+              memory: 256Mi
+            limits:
+              memory: 4Gi
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: cache
+              mountPath: /models
+              readOnly: true
+            - name: sd-tmp
+              mountPath: /tmp
+        - name: image-gateway
+          image: python:3.14-alpine@sha256:f7fe79c2ed17558835aaeeaa1a5236a14834ce5341bd1ef89d93646b9feaa7b3
+          command:
+            - python3
+            - -I
+            - -B
+            - /etc/image-edit/gateway.py
+          env:
+            - name: MAX_PIXELS
+              value: "1572864"
+            - name: HOLD_SECONDS
+              value: "300"
+          ports:
+            - name: images
+              containerPort: 8081
+          livenessProbe:
+            httpGet:
+              path: /images/health
+              port: images
+            periodSeconds: 30
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /images/health
+              port: images
+            periodSeconds: 10
+          resources:
+            requests:
+              memory: 64Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: image-edit
+              mountPath: /etc/image-edit
+              readOnly: true
+            - name: state
+              mountPath: /state
       volumes:
         - name: cache
           persistentVolumeClaim:
@@ -121,3 +231,10 @@ spec:
             name: llama-cpp-presets
         - name: tmp
           emptyDir: {}
+        - name: sd-tmp
+          emptyDir: {}
+        - name: state
+          emptyDir: {}
+        - name: image-edit
+          configMap:
+            name: image-edit

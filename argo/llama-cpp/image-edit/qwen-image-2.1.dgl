@@ -1,0 +1,39 @@
+# version: 0.0.0
+fn sqrt_step(estimate, index, value) {
+    return (estimate + value / estimate) / 2
+}
+
+fn positive_sqrt(value) {
+    return fold(tensor::to_list(tensor::arange(0, 32)), value + 1.0, process = sqrt_step, value = value)
+}
+
+fn work_size(shape, area, factor) {
+    width = positive_sqrt(area * shape[0] / shape[1])
+    rounded = [math::round(width / factor) * factor, math::round(width * shape[1] / shape[0] / factor) * factor]
+    return tensor::maximum(tensor::vector(rounded, dtype = "i64"), tensor::full([2], factor, dtype = "i64"))
+}
+
+fn main(source, prompt) {
+    original = image::to_f32(image::decode(source), channels = 3)
+    shape = tensor::shape(original)
+    area = math::min(0 - math::min(0 - shape[0] * shape[1], 0 - @MIN_PIXELS@), @MAX_PIXELS@)
+    size = work_size(shape, area, 32)
+    reference = tensor::interpolate(original, size = size, mode = "bicubic", antialias = true)
+
+    model = load_dit("/models/images/diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors", family = "qwen_image_2_1")
+    text = load_text_encoder("/models/images/text_encoders/Qwen3VL-8B-Instruct-Q4_K_M.gguf", family = "qwen_image_2_1", vision_path = "/models/images/text_encoders/mmproj-Qwen3VL-8B-Instruct-F16.gguf")
+    vae = load_vae("/models/images/vae/qwen_image_2.1_vae_bf16.safetensors", family = "qwen_image_2_1")
+
+    dims = tensor::shape(reference)
+    base = tensor::zeros(latent_shape(vae, width = dims[0], height = dims[1]))
+    latents = vae_to_dit_latents(vae, vae_encode(vae, reference, rng = make_rng("cuda", seed = @SEED@)))
+    condition = encode_prompt(text, prompt, width = dims[0], height = dims[1], media = [reference])
+    predict = predictor(model, condition, ref_latents = [latents], ref_index_mode = "increase")
+    sigmas = tensor::vector([1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0.0])
+    rng = make_rng("cuda", seed = @SEED@)
+    start = add_noise(predict, base, tensor::randn_like(base, rng = rng), sigma = sigmas[0])
+    latent = sample(start, sigmas, predict = predict, method = "euler", rng = rng)
+    edited = image::to_f32(vae_decode(vae, dit_to_vae_latents(vae, latent)), channels = 3)
+    result = tensor::interpolate(edited, size = [shape[0], shape[1]], mode = "bicubic", antialias = true)
+    return image::encode(image::to_u8(result), format = "@FORMAT@", quality = 95)
+}

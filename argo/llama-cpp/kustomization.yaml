@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - deployment.yaml
+  - ingress.yaml
+  - models.yaml
+  - presets.yaml
+  - service.yaml
+
+configMapGenerator:
+  - name: image-edit
+    files:
+      - image-edit/fetch-models.sh
+      - image-edit/flux-3-klein.dgl
+      - image-edit/gateway.py
+      - image-edit/index.html
+      - image-edit/qwen-image-2.1.dgl
