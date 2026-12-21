@@ -117,6 +117,10 @@ media:
         app.kubernetes.io/name: stateful
         app.kubernetes.io/instance: prowlarr
       port: 9696
+    bazarr:
+      labels:
+        app.kubernetes.io/name: stateful
+        app.kubernetes.io/instance: bazarr
     tautulli:
       labels:
         app.kubernetes.io/name: stateful
@@ -159,6 +163,7 @@ media:
     sonarr: [prowlarr, qbittorrent, transmission, plex]
     radarr: [prowlarr, qbittorrent, transmission, plex]
     lidarr: [prowlarr, qbittorrent, transmission, plex]
+    bazarr: [sonarr, radarr, plex]
     seerr: [sonarr, radarr, plex]
     tautulli: [plex]
     unpackerr-sonarr: [sonarr]
@@ -168,6 +173,7 @@ media:
     radarr: { internet: true }
     lidarr: { internet: true }
     prowlarr: { internet: true }
+    bazarr: { internet: true }
     seerr: { internet: true }
     tautulli: { internet: true }
     beets: { internet: true, internetPorts: [443] }
