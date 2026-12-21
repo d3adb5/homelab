@@ -1,0 +1,141 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: bazarr
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: media
+
+  sources:
+    - repoURL: {{ .Values.repository.homelab.url }}
+      targetRevision: {{ .Values.repository.homelab.targetRevision }}
+      path: argo/media/bazarr
+
+    - repoURL: https://oauth2-proxy.github.io/manifests
+      targetRevision: 10.7.4
+      chart: oauth2-proxy
+
+      helm:
+        valuesObject:
+          config:
+            existingSecret: bazarr-oidc-secrets
+
+            configFile: |-
+              email_domains = ["*"]
+              provider = "keycloak-oidc"
+              oidc_issuer_url = "https://id.d3adb5.ca/realms/core"
+              redirect_url = "https://bazarr.d3adb5.ca/oauth2/callback"
+              code_challenge_method = "S256"
+              allowed_groups = ["/Bazarr"]
+              upstreams = [ "static://202" ]
+              reverse_proxy = true
+              skip_provider_button = true
+
+          metrics:
+            serviceMonitor:
+              enabled: true
+
+          ingress:
+            enabled: true
+            className: traefik
+            hosts:
+              - "bazarr.d3adb5.ca"
+            path: /oauth2
+            tls:
+              - hosts:
+                  - "bazarr.d3adb5.ca"
+                secretName: bazarr-tls
+
+    - repoURL: https://charts.d3adb5.net
+      targetRevision: 1.2.0
+      chart: stateful
+
+      helm:
+        valuesObject:
+          replicaCount: 1
+          image:
+            repository: lscr.io/linuxserver/bazarr
+            tag: "1.6.3@sha256:eadd15749fabef3d6a8e4c65488bf71ee4df82e16c8bc7a030abedb0078d3fdb"
+            pullPolicy: IfNotPresent
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 2Gi
+          service:
+            port: 6767
+          ingress:
+            enabled: true
+            host: bazarr.d3adb5.ca
+            className: traefik
+            tls:
+              enabled: true
+              secretName: bazarr-tls
+            annotations:
+              cert-manager.io/cluster-issuer: letsencrypt
+              traefik.ingress.kubernetes.io/router.middlewares: "{{ .Values.media.namespace }}-bazarr-oauth2-proxy@kubernetescrd"
+          podSecurityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile:
+              type: RuntimeDefault
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ ALL ]
+          extraEnv:
+            - name: TZ
+              value: America/Vancouver
+            - name: S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES
+              value: "1"
+            - name: LSIO_NON_ROOT_USER
+              value: "1"
+          extraVolumes:
+            - name: run
+              emptyDir:
+                medium: Memory
+            - name: tmp
+              emptyDir: {}
+            - name: tv-library
+              persistentVolumeClaim:
+                claimName: {{ .Values.media.libraries.tv.claimName }}
+            - name: movies-library
+              persistentVolumeClaim:
+                claimName: {{ .Values.media.libraries.movies.claimName }}
+          extraVolumeMounts:
+            - name: run
+              mountPath: /run
+            - name: tmp
+              mountPath: /tmp
+            - name: tv-library
+              mountPath: /tv
+            - name: movies-library
+              mountPath: /movies
+            - name: config
+              mountPath: /config
+          extraVolumeClaimTemplates:
+            - metadata:
+                name: config
+              spec:
+                accessModes: [ "ReadWriteOnce" ]
+                storageClassName: longhorn
+                resources:
+                  requests:
+                    storage: 2Gi
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .Values.media.namespace }}
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
