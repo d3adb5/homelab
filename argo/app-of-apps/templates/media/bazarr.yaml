@@ -66,6 +66,29 @@ spec:
               memory: 2Gi
           service:
             port: 6767
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: bazarr.d3adb5.ca
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: bazarr.d3adb5.ca
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: bazarr.d3adb5.ca
           ingress:
             enabled: true
             host: bazarr.d3adb5.ca
