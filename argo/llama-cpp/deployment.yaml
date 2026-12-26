@@ -133,7 +133,7 @@ spec:
             - name: tmp
               mountPath: /tmp
         - name: sd-server
-          image: ghcr.io/leejet/stable-diffusion.cpp:master-cuda@sha256:dbf0e84d97a3ea28cc555851da05a4521697dd169327d3ab0e186c188c4d65db
+          image: ghcr.io/leejet/stable-diffusion.cpp:master-cuda@sha256:70d9ad66be5bb8046758814e8f924e4b2c000dbec1b86b0375e306a2de741ed2
           command:
             - /sd-server
           args:
