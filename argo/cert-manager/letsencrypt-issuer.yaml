@@ -21,3 +21,4 @@ spec:
           dnsNames:
             - sync.d3adb5.ca
             - llm.d3adb5.ca
+            - kbc.d3adb5.ca
