@@ -19,14 +19,6 @@ data:
     c = 65536
     np = 1
 
-    [gemma-4-26b-a4b]
-    hf-repo = ggml-org/gemma-4-26B-A4B-it-GGUF:Q4_0
-    c = 65536
-    np = 1
-    no-mmproj = true
-    load-mode = none
-    ctx-checkpoints = 8
-
     [mellum2-12b-a2.5b]
     hf-repo = mradermacher/Mellum2-12B-A2.5B-Base-GGUF:Q5_K_M
     c = 65536
@@ -131,16 +123,6 @@ data:
     cache-reuse = 256
     spm-infill = true
     override-kv = tokenizer.ggml.fim_pre_token_id=int:124,tokenizer.ggml.fim_suf_token_id=int:125,tokenizer.ggml.fim_mid_token_id=int:126
-
-    [qwen3-coder-30b-a3b]
-    hf-repo = unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:UD-Q3_K_XL
-    c = 32768
-    np = 1
-    b = 8192
-    ub = 1024
-    n-predict = 1024
-    cache-reuse = 256
-    load-mode = none
 
     [qwen3-asr-1.7b]
     hf-repo = ggml-org/Qwen3-ASR-1.7B-GGUF:Q8_0

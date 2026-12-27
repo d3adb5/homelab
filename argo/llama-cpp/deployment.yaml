@@ -21,9 +21,9 @@ spec:
       resources:
         requests:
           cpu: "2"
-          memory: 10Gi
+          memory: 3Gi
         limits:
-          memory: 10Gi
+          memory: 5Gi
       nodeSelector:
         feature.node.kubernetes.io/gpu.present: "true"
       securityContext:
@@ -112,9 +112,9 @@ spec:
           resources:
             requests:
               cpu: "2"
-              memory: 9Gi
+              memory: 2Gi
             limits:
-              memory: 10Gi
+              memory: 5Gi
               nvidia.com/gpu: 1
           securityContext:
             readOnlyRootFilesystem: true
