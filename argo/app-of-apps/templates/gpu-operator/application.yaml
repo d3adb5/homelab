@@ -23,6 +23,20 @@ spec:
           enabled: false
         hostPaths:
           driverInstallDir: /usr/local
+        devicePlugin:
+          config:
+            create: true
+            name: device-plugin-config
+            default: time-slicing
+            data:
+              time-slicing: |-
+                version: v1
+                sharing:
+                  timeSlicing:
+                    failRequestsGreaterThanOne: true
+                    resources:
+                      - name: nvidia.com/gpu
+                        replicas: 2
         dcgmExporter:
           serviceMonitor:
             enabled: true
