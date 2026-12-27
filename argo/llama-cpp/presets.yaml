@@ -12,6 +12,7 @@ data:
     cache-type-k = q8_0
     cache-type-v = q8_0
     cache-ram = 1024
+    sleep-idle-seconds = 300
 
     [gemma-4-12b]
     hf-repo = ggml-org/gemma-4-12B-it-GGUF:Q4_0
