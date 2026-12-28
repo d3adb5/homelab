@@ -79,10 +79,6 @@ internetEgressOnly:
     namespace: media
     podSelector:
       app.kubernetes.io/name: qbittorrent
-  - name: transmission
-    namespace: media
-    podSelector:
-      app.kubernetes.io/name: transmission
 
 minecraftVoiceChat:
   - app: minecraft-mc
@@ -147,10 +143,6 @@ media:
       labels:
         app.kubernetes.io/name: qbittorrent
       port: 8080
-    transmission:
-      labels:
-        app.kubernetes.io/name: transmission
-      port: 9091
     plex:
       labels:
         app.kubernetes.io/name: plex-media-server
@@ -160,9 +152,9 @@ media:
         app.kubernetes.io/name: oauth2-proxy
   connections:
     prowlarr: [sonarr, radarr, lidarr]
-    sonarr: [prowlarr, qbittorrent, transmission, plex]
-    radarr: [prowlarr, qbittorrent, transmission, plex]
-    lidarr: [prowlarr, qbittorrent, transmission, plex]
+    sonarr: [prowlarr, qbittorrent, plex]
+    radarr: [prowlarr, qbittorrent, plex]
+    lidarr: [prowlarr, qbittorrent, plex]
     bazarr: [sonarr, radarr, plex]
     seerr: [sonarr, radarr, plex]
     tautulli: [plex]
