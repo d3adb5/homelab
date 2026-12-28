@@ -56,7 +56,7 @@ spec:
           replicaCount: 1
           image:
             repository: chaptarr/chaptarr
-            tag: "0.9.1000@sha256:bacb27cc04abe1900412df45ad5ad4e392368fe3e783012824b2ad768c72daa1"
+            tag: "0.9.1002@sha256:89dc0a584ce2d6628b68a016c8ef3614aa3d38afb26232dba6f1be15e1770280"
             pullPolicy: IfNotPresent
           resources:
             requests:
