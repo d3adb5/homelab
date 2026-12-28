@@ -39,6 +39,12 @@
   ],
   "packageRules": [
     {
+      "description": "Skip digest-only updates, except for images whose tags do not reflect every release",
+      "matchUpdateTypes": ["digest"],
+      "matchPackageNames": ["!plexinc/pms-docker", "!ghcr.io/leejet/stable-diffusion.cpp", "!python"],
+      "enabled": false
+    },
+    {
       "description": "Bundle the Plex image digest and its human-readable version marker into one PR",
       "matchDatasources": ["docker", "custom.plex"],
       "matchPackageNames": ["plexinc/pms-docker", "plex-media-server"],
