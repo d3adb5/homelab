@@ -1,0 +1,150 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: chaptarr
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: media
+
+  sources:
+    - repoURL: {{ .Values.repository.homelab.url }}
+      targetRevision: {{ .Values.repository.homelab.targetRevision }}
+      path: argo/media/chaptarr
+
+    - repoURL: https://oauth2-proxy.github.io/manifests
+      targetRevision: 10.7.4
+      chart: oauth2-proxy
+
+      helm:
+        valuesObject:
+          config:
+            existingSecret: chaptarr-oidc-secrets
+
+            configFile: |-
+              email_domains = ["*"]
+              provider = "keycloak-oidc"
+              oidc_issuer_url = "https://id.d3adb5.ca/realms/core"
+              redirect_url = "https://chaptarr.d3adb5.ca/oauth2/callback"
+              code_challenge_method = "S256"
+              allowed_groups = ["/Chaptarr"]
+              upstreams = [ "static://202" ]
+              reverse_proxy = true
+              skip_provider_button = true
+
+          metrics:
+            serviceMonitor:
+              enabled: true
+
+          ingress:
+            enabled: true
+            className: traefik
+            hosts:
+              - "chaptarr.d3adb5.ca"
+            path: /oauth2
+            tls:
+              - hosts:
+                  - "chaptarr.d3adb5.ca"
+                secretName: chaptarr-tls
+
+    - repoURL: https://charts.d3adb5.net
+      targetRevision: 1.2.0
+      chart: stateful
+
+      helm:
+        valuesObject:
+          replicaCount: 1
+          image:
+            repository: chaptarr/chaptarr
+            tag: "0.9.1000@sha256:bacb27cc04abe1900412df45ad5ad4e392368fe3e783012824b2ad768c72daa1"
+            pullPolicy: IfNotPresent
+          resources:
+            requests:
+              cpu: 50m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+          service:
+            port: 8789
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: chaptarr.d3adb5.ca
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: chaptarr.d3adb5.ca
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: chaptarr.d3adb5.ca
+          ingress:
+            enabled: true
+            host: chaptarr.d3adb5.ca
+            className: traefik
+            tls:
+              enabled: true
+              secretName: chaptarr-tls
+            annotations:
+              cert-manager.io/cluster-issuer: letsencrypt
+              traefik.ingress.kubernetes.io/router.middlewares: "{{ .Values.media.namespace }}-chaptarr-oauth2-proxy@kubernetescrd"
+          podSecurityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile:
+              type: RuntimeDefault
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ ALL ]
+          extraEnv:
+            - name: TZ
+              value: America/Vancouver
+          extraVolumes:
+            - name: tmp
+              emptyDir: {}
+            - name: books-library
+              persistentVolumeClaim:
+                claimName: {{ .Values.media.libraries.books.claimName }}
+          extraVolumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: books-library
+              mountPath: /downloads
+            - name: config
+              mountPath: /config
+          extraVolumeClaimTemplates:
+            - metadata:
+                name: config
+              spec:
+                accessModes: [ "ReadWriteOnce" ]
+                storageClassName: longhorn
+                resources:
+                  requests:
+                    storage: 2Gi
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .Values.media.namespace }}
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

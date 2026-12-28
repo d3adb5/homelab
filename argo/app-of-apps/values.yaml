@@ -60,6 +60,8 @@ media:
       claimName: media-library-tv
     music:
       claimName: media-library-music
+    books:
+      claimName: media-library-books
 
 longhorn:
   namespace: longhorn-system

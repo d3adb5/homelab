@@ -108,6 +108,11 @@ media:
         app.kubernetes.io/name: stateful
         app.kubernetes.io/instance: lidarr
       port: 8686
+    chaptarr:
+      labels:
+        app.kubernetes.io/name: stateful
+        app.kubernetes.io/instance: chaptarr
+      port: 8789
     prowlarr:
       labels:
         app.kubernetes.io/name: stateful
@@ -151,10 +156,11 @@ media:
       labels:
         app.kubernetes.io/name: oauth2-proxy
   connections:
-    prowlarr: [sonarr, radarr, lidarr]
+    prowlarr: [sonarr, radarr, lidarr, chaptarr]
     sonarr: [prowlarr, qbittorrent, plex]
     radarr: [prowlarr, qbittorrent, plex]
     lidarr: [prowlarr, qbittorrent, plex]
+    chaptarr: [prowlarr, qbittorrent, plex]
     bazarr: [sonarr, radarr, plex]
     seerr: [sonarr, radarr, plex]
     tautulli: [plex]
@@ -164,6 +170,7 @@ media:
     sonarr: { internet: true }
     radarr: { internet: true }
     lidarr: { internet: true }
+    chaptarr: { internet: true }
     prowlarr: { internet: true }
     bazarr: { internet: true }
     seerr: { internet: true }
