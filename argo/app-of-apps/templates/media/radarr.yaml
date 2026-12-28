@@ -115,6 +115,21 @@ spec:
           extraEnv:
             - name: TZ
               value: America/Vancouver
+            - name: RADARR__AUTH__METHOD
+              value: Oidc
+            - name: RADARR__AUTH__OIDCAUTHORITY
+              value: https://id.d3adb5.ca/realms/core
+            - name: RADARR__AUTH__OIDCCLIENTID
+              value: radarr
+            - name: RADARR__AUTH__OIDCCLIENTSECRET
+              valueFrom:
+                secretKeyRef:
+                  name: radarr-oidc-secrets
+                  key: client-secret
+            - name: RADARR__AUTH__OIDCUSERIDENTIFIER
+              value: 5b17f0fe-fe10-4103-bc45-60a0146ccab4
+            - name: RADARR__SERVER__TRUSTEDNETWORKS
+              value: 10.244.0.0/16
             - name: S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES
               value: "1"
             - name: LSIO_NON_ROOT_USER

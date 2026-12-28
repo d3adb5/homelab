@@ -60,6 +60,29 @@ spec:
             pullPolicy: IfNotPresent
           service:
             port: 9696
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: prowlarr.d3adb5.ca
+            periodSeconds: 10
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: prowlarr.d3adb5.ca
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+              httpHeaders:
+                - name: Host
+                  value: prowlarr.d3adb5.ca
           ingress:
             enabled: true
             host: prowlarr.d3adb5.ca
@@ -86,6 +109,8 @@ spec:
           extraEnv:
             - name: TZ
               value: America/Vancouver
+            - name: PROWLARR__AUTH__METHOD
+              value: External
             - name: S6_YES_I_WANT_A_WORLD_WRITABLE_RUN_BECAUSE_KUBERNETES
               value: "1"
             - name: LSIO_NON_ROOT_USER
