@@ -14,41 +14,46 @@ locals {
   ]
 }
 
-resource "cloudflare_record" "github_pages_ipv4" {
+resource "cloudflare_dns_record" "github_pages_ipv4" {
   for_each = toset(local.github_pages_ipv4)
   zone_id  = data.cloudflare_zone.this.id
-  name     = "@"
+  name     = var.zone_name
   type     = "A"
+  ttl      = 1
   content  = each.key
 }
 
-resource "cloudflare_record" "github_pages_ipv4_charts" {
+resource "cloudflare_dns_record" "github_pages_ipv4_charts" {
   for_each = toset(local.github_pages_ipv4)
   zone_id  = data.cloudflare_zone.this.id
-  name     = "charts"
+  name     = "charts.${var.zone_name}"
   type     = "A"
+  ttl      = 1
   content  = each.key
 }
 
-resource "cloudflare_record" "github_pages_ipv6" {
+resource "cloudflare_dns_record" "github_pages_ipv6" {
   for_each = toset(local.github_pages_ipv6)
   zone_id  = data.cloudflare_zone.this.id
-  name     = "@"
+  name     = var.zone_name
   type     = "AAAA"
-  content  = each.key
+  ttl      = 1
+  content  = cidrhost("${each.key}/128", 0)
 }
 
-resource "cloudflare_record" "github_pages_ipv6_charts" {
+resource "cloudflare_dns_record" "github_pages_ipv6_charts" {
   for_each = toset(local.github_pages_ipv6)
   zone_id  = data.cloudflare_zone.this.id
-  name     = "charts"
+  name     = "charts.${var.zone_name}"
   type     = "AAAA"
-  content  = each.key
+  ttl      = 1
+  content  = cidrhost("${each.key}/128", 0)
 }
 
-resource "cloudflare_record" "www" {
+resource "cloudflare_dns_record" "www" {
   zone_id = data.cloudflare_zone.this.id
-  name    = "www"
+  name    = "www.${var.zone_name}"
   type    = "CNAME"
+  ttl     = 1
   content = data.cloudflare_zone.this.name
 }

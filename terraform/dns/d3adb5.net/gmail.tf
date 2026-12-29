@@ -9,14 +9,15 @@ locals {
   ])
 }
 
-resource "cloudflare_record" "google_domainkey" {
+resource "cloudflare_dns_record" "google_domainkey" {
   zone_id = data.cloudflare_zone.this.id
-  name    = "google._domainkey"
+  name    = "google._domainkey.${var.zone_name}"
   type    = "TXT"
+  ttl     = 1
   content = "v=DKIM1; k=rsa; p=${local.dkim_pubkey}"
 }
 
-resource "cloudflare_record" "gmail" {
+resource "cloudflare_dns_record" "gmail" {
   for_each = {
     "aspmx.l.google.com"      = 1
     "alt1.aspmx.l.google.com" = 5
@@ -26,32 +27,36 @@ resource "cloudflare_record" "gmail" {
   }
 
   zone_id = data.cloudflare_zone.this.id
-  name    = "@"
+  name    = var.zone_name
   type    = "MX"
+  ttl     = 1
 
   priority = each.value
   content  = each.key
 }
 
-resource "cloudflare_record" "spf" {
+resource "cloudflare_dns_record" "spf" {
   zone_id = data.cloudflare_zone.this.id
-  name    = "@"
+  name    = var.zone_name
   type    = "TXT"
+  ttl     = 1
   content = "v=spf1 include:_spf.google.com ~all"
 }
 
 # Domain verification for Google Workspace.
-resource "cloudflare_record" "google_cname" {
+resource "cloudflare_dns_record" "google_cname" {
   zone_id = data.cloudflare_zone.this.id
-  name    = "cg3vgswa6ehx"
+  name    = "cg3vgswa6ehx.${var.zone_name}"
   type    = "CNAME"
+  ttl     = 1
   content = "gv-mng22fgtuvkl6z.dv.googlehosted.com"
 }
 
 # DMARC record for completeness.
-resource "cloudflare_record" "dmarc" {
+resource "cloudflare_dns_record" "dmarc" {
   zone_id = data.cloudflare_zone.this.id
-  name    = "_dmarc"
+  name    = "_dmarc.${var.zone_name}"
   type    = "TXT"
+  ttl     = 1
   content = "v=DMARC1; p=none;"
 }
