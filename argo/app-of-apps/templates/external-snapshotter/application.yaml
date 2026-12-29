@@ -14,6 +14,32 @@ spec:
     - repoURL: "https://github.com/kubernetes-csi/external-snapshotter"
       targetRevision: v8.7.1
       path: deploy/kubernetes/snapshot-controller
+      kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: snapshot-controller
+            patch: |-
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: snapshot-controller
+              spec:
+                template:
+                  spec:
+                    securityContext:
+                      runAsNonRoot: true
+                      runAsUser: 65532
+                      runAsGroup: 65532
+                      seccompProfile:
+                        type: RuntimeDefault
+                    containers:
+                      - name: snapshot-controller
+                        securityContext:
+                          readOnlyRootFilesystem: true
+                          allowPrivilegeEscalation: false
+                          capabilities:
+                            drop: [ ALL ]
 
   destination:
     namespace: kube-system
