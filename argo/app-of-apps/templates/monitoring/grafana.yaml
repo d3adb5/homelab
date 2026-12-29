@@ -75,6 +75,12 @@ spec:
                   access: proxy
                   isDefault: false
                   url: http://victoria-logs.{{ .Values.monitoring.namespace }}.svc.cluster.local:9428
+                - name: VictoriaLogs Archive
+                  uid: victorialogs-archive
+                  type: victoriametrics-logs-datasource
+                  access: proxy
+                  isDefault: false
+                  url: http://victoria-logs-archive.{{ .Values.monitoring.namespace }}.svc.cluster.local:9428
                 - name: Alertmanager
                   uid: alertmanager
                   type: alertmanager
