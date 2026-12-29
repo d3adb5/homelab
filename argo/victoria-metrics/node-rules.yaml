@@ -1,0 +1,24 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: nodes
+  labels:
+    release: victoria-metrics
+spec:
+  groups:
+    - name: nodes.memory
+      rules:
+        - alert: NodeMemoryStalled
+          expr: >-
+            rate(node_pressure_memory_stalled_seconds_total{job="node-exporter"}[5m])
+              * on (instance) group_left (nodename) node_uname_info{job="node-exporter"}
+              > 0.02
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.nodename }} is stalled on memory {{ $value | humanizePercentage }} of the time"
+            description: >-
+              Every runnable task on the node is waiting for memory to be
+              reclaimed or read back from disk. Move workloads off the node
+              or lower their memory requests and heap sizes.

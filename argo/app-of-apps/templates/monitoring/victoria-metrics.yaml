@@ -326,6 +326,10 @@ spec:
                 rules:
                   KubeClientCertificateExpiration:
                     enabled: false
+              node-exporter:
+                rules:
+                  NodeMemoryHighUtilization:
+                    enabled: false
               vmagent:
                 rules:
                   TooManyScrapeErrors:
