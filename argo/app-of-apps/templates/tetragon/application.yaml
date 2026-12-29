@@ -25,12 +25,15 @@ spec:
             prometheus:
               serviceMonitor:
                 enabled: true
+            extraEnv:
+              - name: GOMEMLIMIT
+                value: 600MiB
             resources:
               requests:
                 cpu: 50m
-                memory: 128Mi
-              limits:
                 memory: 512Mi
+              limits:
+                memory: 768Mi
           tetragonOperator:
             prometheus:
               serviceMonitor:
