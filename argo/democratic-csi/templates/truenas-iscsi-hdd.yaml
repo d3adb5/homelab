@@ -40,9 +40,16 @@ spec:
               node-publish-secret:
               controller-expand-secret:
 
+        controller:
+          driver:
+            image:
+              tag: latest@sha256:944d0e65077efbd9c1fdf23997eec8fac4b4bfb7c3de400f63e33a0a849c5ced
+
         node:
           hostPID: true
           driver:
+            image:
+              tag: latest@sha256:944d0e65077efbd9c1fdf23997eec8fac4b4bfb7c3de400f63e33a0a849c5ced
             extraEnv:
               - name: ISCSIADM_HOST_STRATEGY
                 value: chroot

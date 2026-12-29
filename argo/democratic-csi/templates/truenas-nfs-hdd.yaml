@@ -23,6 +23,16 @@ spec:
         csiDriver:
           name: "org.democratic-csi.truenas-nfs-hdd"
 
+        controller:
+          driver:
+            image:
+              tag: latest@sha256:944d0e65077efbd9c1fdf23997eec8fac4b4bfb7c3de400f63e33a0a849c5ced
+
+        node:
+          driver:
+            image:
+              tag: latest@sha256:944d0e65077efbd9c1fdf23997eec8fac4b4bfb7c3de400f63e33a0a849c5ced
+
         storageClasses:
           - name: truenas-nfs-hdd
             defaultClass: false
