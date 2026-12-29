@@ -18,6 +18,9 @@ spec:
 
       helm:
         valuesObject:
+          serviceAccount:
+            automountServiceAccountToken: false
+
           config:
             existingSecret: victoria-logs-oidc-secrets
 

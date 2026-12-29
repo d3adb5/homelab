@@ -18,6 +18,9 @@ spec:
 
       helm:
         valuesObject:
+          serviceAccount:
+            automountServiceAccountToken: false
+
           config:
             existingSecret: lidarr-oidc-secrets
 
