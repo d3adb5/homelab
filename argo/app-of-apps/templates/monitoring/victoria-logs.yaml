@@ -81,6 +81,15 @@ spec:
 
             affinity:
               {{- include "homelab.avoidControlPlane" . | nindent 14 }}
+              podAffinity:
+                preferredDuringSchedulingIgnoredDuringExecution:
+                  - weight: 100
+                    podAffinityTerm:
+                      topologyKey: kubernetes.io/hostname
+                      labelSelector:
+                        matchLabels:
+                          app.kubernetes.io/name: victoria-logs-single
+                          app.kubernetes.io/instance: victoria-logs-archive
 
             retentionPeriod: 1y
             retentionMaxDiskUsagePercent: "95"
@@ -88,7 +97,7 @@ spec:
             persistentVolume:
               enabled: true
               storageClassName: longhorn-low-redundancy
-              size: 25Gi
+              size: 40Gi
 
             resources:
               limits:
@@ -115,6 +124,57 @@ spec:
                 - secretName: logs-tls
                   hosts:
                     - logs.d3adb5.ca
+
+    - repoURL: https://victoriametrics.github.io/helm-charts
+      targetRevision: 0.13.16
+      chart: victoria-logs-single
+
+      helm:
+        releaseName: victoria-logs-archive
+        valuesObject:
+          serviceAccount:
+            create: true
+            automountToken: false
+
+          server:
+            fullnameOverride: victoria-logs-archive
+
+            podSecurityContext:
+              fsGroupChangePolicy: OnRootMismatch
+              seccompProfile:
+                type: RuntimeDefault
+
+            mode: deployment
+
+            service:
+              type: ClusterIP
+
+            affinity:
+              podAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  - topologyKey: kubernetes.io/hostname
+                    labelSelector:
+                      matchLabels:
+                        app.kubernetes.io/name: victoria-logs-single
+                        app.kubernetes.io/instance: victoria-logs
+
+            retentionPeriod: 1y
+            retentionMaxDiskUsagePercent: "95"
+
+            persistentVolume:
+              enabled: true
+              storageClassName: truenas-iscsi-nvme
+              size: 300Gi
+
+            resources:
+              limits:
+                memory: 1Gi
+              requests:
+                cpu: 50m
+                memory: 128Mi
+
+            serviceMonitor:
+              enabled: true
 
     - repoURL: https://victoriametrics.github.io/helm-charts
       targetRevision: 0.3.12

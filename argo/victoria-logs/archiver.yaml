@@ -1,0 +1,135 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: victoria-logs-archiver
+data:
+  archive.sh: |
+    set -eu
+
+    api() {
+      wget -q -T 300 -O - --post-data= "http://$1:9428/internal/partition/$2"
+    }
+
+    has() {
+      api "$1" list | grep -q "\"$2\""
+    }
+
+    finish() {
+      if [ ! -d "/archive/partitions/$1" ]; then
+        rm -rf /archive/incoming
+        mkdir /archive/incoming
+        cp -r "/recent/archiving/$1" /archive/incoming/
+        diff -r "/recent/archiving/$1" "/archive/incoming/$1"
+        sync
+        mv "/archive/incoming/$1" /archive/partitions/
+      fi
+      has "$ARCHIVE_HOST" "$1" || api "$ARCHIVE_HOST" "attach?name=$1"
+      has "$ARCHIVE_HOST" "$1"
+      rm -rf "/recent/archiving/$1"
+      echo "archived $1"
+    }
+
+    api "$RECENT_HOST" list > /dev/null
+    api "$ARCHIVE_HOST" list > /dev/null
+    mkdir -p /recent/archiving
+
+    for path in /recent/archiving/*; do
+      [ -d "$path" ] || continue
+      finish "${path##*/}"
+    done
+
+    cutoff=$(date -u -d "@$(($(date +%s) - KEEP_DAYS * 86400))" +%Y%m%d)
+
+    for path in /recent/partitions/*; do
+      day=${path##*/}
+      [ "$day" -lt "$cutoff" ] || continue
+      if [ -d "/archive/partitions/$day" ]; then
+        echo "skipped $day: already archived, late logs stay on the recent volume"
+        continue
+      fi
+      api "$RECENT_HOST" "detach?name=$day"
+      mv "$path" /recent/archiving/
+      finish "$day"
+    done
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: victoria-logs-archiver
+spec:
+  schedule: "30 9 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 14400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: victoria-logs-archiver
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 2000
+            fsGroupChangePolicy: OnRootMismatch
+            seccompProfile:
+              type: RuntimeDefault
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: victoria-logs-single
+                      app.kubernetes.io/instance: victoria-logs
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: victoria-logs-single
+                      app.kubernetes.io/instance: victoria-logs-archive
+          containers:
+            - name: archiver
+              image: alpine:3.25.1
+              command: [ sh, /scripts/archive.sh ]
+              env:
+                - name: RECENT_HOST
+                  value: victoria-logs
+                - name: ARCHIVE_HOST
+                  value: victoria-logs-archive
+                - name: KEEP_DAYS
+                  value: "30"
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 32Mi
+                limits:
+                  memory: 256Mi
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: [ ALL ]
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                - name: recent
+                  mountPath: /recent
+                - name: archive
+                  mountPath: /archive
+          volumes:
+            - name: scripts
+              configMap:
+                name: victoria-logs-archiver
+            - name: recent
+              persistentVolumeClaim:
+                claimName: victoria-logs
+            - name: archive
+              persistentVolumeClaim:
+                claimName: victoria-logs-archive

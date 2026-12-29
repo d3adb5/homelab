@@ -283,7 +283,7 @@ monitoring:
         - port: 8428
     - to: victoria-logs-single
       name: clients
-      from: [victoria-logs-collector, grafana]
+      from: [victoria-logs-collector, victoria-logs-archiver, grafana]
       fromNamespaces:
         - namespace: crowdsec
           podSelector:
