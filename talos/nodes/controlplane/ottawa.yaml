@@ -15,11 +15,6 @@ auto: off
 hostname: ottawa.home.arpa
 ---
 apiVersion: v1alpha1
-kind: KubeNodeConfig
-taints:
-  homelab/control-plane: "true:PreferNoSchedule"
----
-apiVersion: v1alpha1
 kind: KubeAPIServerConfig
 certExtraSANs:
   - ottawa.home.arpa
