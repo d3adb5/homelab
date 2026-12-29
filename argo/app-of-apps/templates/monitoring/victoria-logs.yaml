@@ -56,8 +56,16 @@ spec:
 
       helm:
         valuesObject:
+          serviceAccount:
+            create: true
+            automountToken: false
+
           server:
             fullnameOverride: victoria-logs
+
+            podSecurityContext:
+              seccompProfile:
+                type: RuntimeDefault
 
             mode: deployment
 
